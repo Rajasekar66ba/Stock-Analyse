@@ -6,9 +6,10 @@
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:30px}
 header{background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 60px;border-radius:0 0 28px 28px}
 .top{display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px}
-#st{margin:2px 0 0;opacity:.75;font-size:13.5px}#bar{height:3px;background:var(--sa);width:0;position:fixed;top:0;left:0;z-index:20;transition:width .3s}
+#lv{margin:2px 0 0;opacity:.85;font-size:13.5px}#bar{height:3px;background:var(--sa);width:0;position:fixed;top:0;left:0;z-index:20;transition:width .3s}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8da39b;margin-right:6px}.dot.live{background:#2fd596;animation:pu 1.4s infinite}@keyframes pu{50%{opacity:.35}}
 .ib{background:#ffffff22;color:#fff;border:0;border-radius:12px;width:42px;height:42px;font-size:19px}
-.seg{display:flex;background:#ffffff1c;border-radius:14px;padding:3px;margin-top:14px}.seg button{flex:1;background:none;border:0;color:#fff;padding:9px;border-radius:11px;font:inherit;font-weight:700;opacity:.7;transition:.2s}.seg button.on{background:#fff;color:var(--ink);opacity:1}
+.seg{display:flex;background:#ffffff1c;border-radius:14px;padding:3px;margin-top:14px}.seg button{flex:1;background:none;border:0;color:#fff;padding:9px 4px;border-radius:11px;font:inherit;font-weight:700;opacity:.7;transition:.2s}.seg button.on{background:#fff;color:var(--ink);opacity:1}
 main{max-width:640px;margin:-36px auto 0;padding:0 14px}
 .panel{background:var(--card);border-radius:20px;padding:12px;margin-bottom:10px;box-shadow:0 2px 10px #0000000d}
 .go{width:100%;border:0;border-radius:14px;padding:13px;background:var(--up);color:#fff;font:inherit;font-weight:800}.go.stop{background:var(--dn)}
@@ -17,44 +18,140 @@ main{max-width:640px;margin:-36px auto 0;padding:0 14px}
 #q{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;margin-top:8px}
 .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);color:var(--tx);border:0;border-radius:16px;padding:12px;margin-bottom:8px;font:inherit}
 .row:active{transform:scale(.985)}.grow{flex:1;min-width:0}.sym{font-weight:800;font-size:17px}.px{color:var(--mu);margin-left:6px}.sub{font-size:12.5px;color:var(--mu);margin-top:2px}
-.pill{border-radius:99px;padding:5px 11px;font-size:12.5px;font-weight:800;white-space:nowrap}.buy{background:#12a36e26;color:var(--up)}.wait{background:#f5a40026;color:var(--sa)}.avoid{background:#e5533d26;color:var(--dn)}
+.pill{border-radius:99px;padding:5px 11px;font-size:12.5px;font-weight:800;white-space:nowrap}.buy{background:#12a36e26;color:var(--up)}.wait{background:#f5a40026;color:var(--sa)}.avoid{background:#e5533d26;color:var(--dn)}.hold{background:var(--rb);color:var(--tx)}
+.up{color:var(--up)}.dn{color:var(--dn)}
 .ring{--p:0;--c:var(--up);width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--rb) 0);display:grid;place-items:center;flex:none}.ring b{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12.5px}
 .empty{text-align:center;color:var(--mu);padding:28px 10px}.more{width:100%;border:0;border-radius:14px;padding:12px;background:var(--rb);color:var(--tx);font:inherit;font-weight:700}
 .note{color:var(--mu);font-size:12.5px;padding:10px 4px}
-#sh,#set{position:fixed;inset:0;background:#0008;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}#sh.on,#set.on{opacity:1;pointer-events:auto}
-.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;max-width:640px;margin:0 auto;background:var(--card);border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}.on .sheet{transform:none}
+#sh,#set,#ad{position:fixed;inset:0;background:#0008;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}#sh.on,#set.on,#ad.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;max-width:640px;margin:0 auto;background:var(--card);border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}.on .sheet{transform:none}
 .big{font-size:26px;font-weight:800}.vd{display:inline-block;font-size:16px;padding:7px 16px;margin:8px 0}
 ul{padding-left:18px;margin:8px 0}li{margin:4px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.grid div{background:var(--bg);border-radius:12px;padding:8px 11px}.grid small{display:block;color:var(--mu);font-size:12px}.grid b{font-size:16px}
 .sec{border:0;border-radius:14px;padding:12px;background:var(--rb);color:var(--tx);font:inherit;font-weight:700;width:100%;margin-top:6px}
-label{display:block;font-weight:700;margin:14px 0 6px}textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
-:focus-visible{outline:3px solid var(--sa);outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+label{display:block;font-weight:700;margin:14px 0 6px}textarea,input.in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.err{color:var(--dn);font-size:13px;margin-top:8px;min-height:18px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.sum div{background:var(--bg);border-radius:14px;padding:9px 12px}.sum small{display:block;color:var(--mu);font-size:12px}.sum b{font-size:18px}
+#nb .al{background:#e5533d1f;border:1px solid var(--dn);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}#nb .al span{flex:1}#nb .al button{border:0;background:none;color:var(--tx);font-size:16px}
+.hide{display:none!important}
+:focus-visible{outline:3px solid var(--sa);outline-offset:2px}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><div id="bar"></div>
-<header><div class="top"><div><h1>My Stocks</h1><p id="st">Ready</p></div><button class="ib" id="gear" aria-label="Settings">⚙</button></div>
-<div class="seg"><button data-u="my">My list</button><button data-u="all">All NSE stocks</button></div></header>
-<main><div class="panel"><button class="go" id="go">Scan now</button><div class="chips" id="chips"></div><input id="q" type="search" placeholder="Search a stock, e.g. TCS"></div>
+<header><div class="top"><div><h1>My Stocks</h1><p id="lv">Starting…</p></div><button class="ib" id="gear" aria-label="Settings">⚙</button></div>
+<div class="seg"><button data-u="pf">My portfolio</button><button data-u="my">Watchlist</button><button data-u="all">All NSE</button></div></header>
+<main><div id="nb"></div>
+<section id="pfv"><div class="panel"><div class="sum" id="sum"></div><button class="go" id="addb">+ Add a stock I bought</button></div><div id="hl"></div>
+<p class="note">Signals use your buy price, your target and stop-loss, the live price and past-price trend (200-day average, momentum, RSI). They are rules, not predictions or guaranteed advice, so you make the final call. Prices come from Yahoo Finance and can lag a few minutes.</p></section>
+<section id="wlv" class="hide"><div class="panel"><button class="go" id="go">Scan now</button><div class="note" id="st"></div><div class="chips" id="chips"></div><input id="q" type="search" placeholder="Search a stock, e.g. TCS"></div>
 <div id="list"></div>
-<p class="note">Buy zone, Wait and Avoid come from fixed rules on past prices (trend, momentum, ups and downs, past losses, trading volume). They are not predictions or advice. Penny stocks (under ₹20) carry extra risk and never get Buy zone. Check company details on NSE India. Past results do not guarantee future returns.</p></main>
+<p class="note">Buy zone, Wait and Avoid come from fixed rules on past prices (trend, momentum, ups and downs, past losses, trading volume). They are not predictions or advice. Penny stocks (under ₹20) carry extra risk and never get Buy zone. Check company details on NSE India.</p></section></main>
 <div id="sh"><div class="sheet" id="shc"></div></div>
-<div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Gain you are aiming for in 12 months</label><div class="chips" id="tgs"></div>
-<label for="wl">My list (NSE symbols, comma separated)</label><textarea id="wl" rows="5"></textarea><button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
+<div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
+<label for="wl">Watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="5"></textarea><button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
+<div id="ad"><div class="sheet"><b style="font-size:18px">Add a stock I bought</b>
+<label for="as">NSE symbol</label><input class="in" id="as" placeholder="e.g. TATAMOTORS" autocapitalize="characters" autocomplete="off">
+<div class="two"><div><label for="aq">Quantity</label><input class="in" id="aq" type="number" inputmode="decimal" min="1"></div><div><label for="ab">Buy price (₹)</label><input class="in" id="ab" type="number" inputmode="decimal" step="0.01"></div></div>
+<div class="two"><div><label for="at">Target gain %</label><input class="in" id="at" type="number" inputmode="decimal" placeholder="15"></div><div><label for="asl">Stop-loss %</label><input class="in" id="asl" type="number" inputmode="decimal" placeholder="8"></div></div>
+<label for="ad2">Buy date (optional)</label><input class="in" id="ad2" type="date">
+<div class="err" id="aerr"></div><button class="go" id="adok">Add to portfolio</button><button class="sec" id="adcl">Cancel</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const DEF='RELIANCE,TCS,HDFCBANK,INFY,ICICIBANK,HINDUNILVR,ITC,SBIN,BHARTIARTL,LT,KOTAKBANK,AXISBANK,ASIANPAINT,MARUTI,SUNPHARMA,TITAN,ULTRACEMCO,NESTLEIND,BAJFINANCE,WIPRO,HCLTECH,POWERGRID,NTPC,ONGC,COALINDIA,ADANIPORTS,DRREDDY,CIPLA,EICHERMOT,TECHM';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+const J=(k,d)=>{try{return JSON.parse(ls(k)||'')||d}catch(e){return d}};
 const H={'User-Agent':'Mozilla/5.0'};
-const S={u:ls('u')||'my',tg:+ls('tg')||15,f:'all',q:'',lim:50};
-let MX={};try{MX=JSON.parse(ls('mx')||'{}')}catch(e){}
-let busy=false,stop=false,FD={};
+const S={u:ls('u')||'pf',tg:+ls('tg')||15,f:'all',q:'',lim:50};
+if(!['pf','my','all'].includes(S.u))S.u='pf';
+let MX=J('mx',{}),HOLD=J('hold',[]),Q=J('qt',{}),TX=J('tx',{}),AL=J('al',{}),NOTE=J('nt',[]),REAL=+ls('real')||0,Q_AT=+ls('qat')||0;
+let busy=false,stop=false,FD={},polling=false,tickN=0;
 $('wl').value=ls('wl')||DEF;
 const myList=()=>$('wl').value.split(/[,\s]+/).map(s=>s.trim().toUpperCase()).filter(Boolean);
 const p=x=>Math.round(x*100)+'%',sg=x=>(x>0?'+':'')+p(x),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
-async function hist(s,rg){const r=await fetch('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s)+'.NS?range='+rg+'&interval=1d',{headers:H});const q=(await r.json()).chart.result[0].indicators.quote[0],c=[],v=[];q.close.forEach((x,i)=>{if(x>0){c.push(x);v.push(q.volume[i]||0)}});return{c,v}}
+const pf1=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const rsg=n=>(n>=0?'+':'-')+rs(Math.abs(n));
+const saveH=()=>ls('hold',JSON.stringify(HOLD));
+const IST=()=>new Date(Date.now()+19800000);
+function mktOpen(){const d=IST(),w=d.getUTCDay(),m=d.getUTCHours()*60+d.getUTCMinutes();return w>0&&w<6&&m>=555&&m<=930}
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+/* ---------- data ---------- */
+async function yf(s,qs){for(const h of ['query1','query2']){try{const r=await fetch('https://'+h+'.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s)+'.NS?'+qs,{headers:H});if(r.ok){const j=await r.json();if(j.chart&&j.chart.result&&j.chart.result[0])return j.chart.result[0]}}catch(e){}}throw Error('no data')}
+async function hist(s,rg){const j=await yf(s,'range='+rg+'&interval=1d'),q=j.indicators.quote[0],c=[],v=[],t=[];q.close.forEach((x,i)=>{if(x>0){c.push(x);v.push(q.volume[i]||0);t.push(j.timestamp[i])}});return{c,v,t}}
+async function quote(s){try{const m=(await yf(s,'range=1d&interval=1m')).meta;if(m&&m.regularMarketPrice>0)return{p:m.regularMarketPrice,pc:m.chartPreviousClose||m.previousClose||m.regularMarketPrice,hi:m.regularMarketDayHigh,lo:m.regularMarketDayLow,t:(m.regularMarketTime||0)*1000}}catch(e){}return null}
+function tech(h){const c=h.c,L=c.length;if(L<60)return null;let g=0,l=0;for(let i=L-14;i<L;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d}
+ return{ma50:avg(c.slice(-50)),ma200:L>=200?avg(c.slice(-200)):null,rsi:l===0?100:100-100/(1+g/l),mom:L>127?c[L-1]/c[L-127]-1:0,ts:Date.now()}}
+async function loadTX(s){const h=await hist(s,'2y'),t=tech(h);if(t){TX[s]=t;ls('tx',JSON.stringify(TX))}}
+
+/* ---------- portfolio advice ---------- */
+const LAB={sell:['SELL','avoid'],exit:['CONSIDER EXIT','avoid'],book:['BOOK PROFIT','wait'],trail:['HOLD · TRAIL STOP','buy'],add:['ADD ZONE','buy'],hold:['HOLD','hold']};
+function advise(h){const q=Q[h.s];if(!q)return null;const tx=TX[h.s],px=q.p,pnl=px/h.bp-1,tgtP=h.bp*(1+h.tg/100),slP=h.bp*(1-h.sl/100),peak=Math.max(h.hp||h.bp,px),trailP=pnl>=.05?peak*.92:0,stopP=Math.max(slP,trailP);
+ const up=tx?(tx.ma200?px>tx.ma200:px>tx.ma50):null,rsi=tx?tx.rsi:null,w=[];let a='hold';
+ if(px<=slP){a='sell';w.push('Price hit your stop-loss '+rs(slP)+' ('+h.sl+'% below your buy). Cutting the loss early protects your capital.')}
+ else if(trailP&&px<=trailP){a='sell';w.push('Price fell 8% from its peak '+rs(peak)+' after you were in profit. Trailing stop hit: lock in what is left.')}
+ else if(pnl>=h.tg/100){if(up&&rsi<70){a='trail';w.push('Target '+h.tg+'% reached and trend is still up. You can hold, but raise your stop to '+rs(stopP)+' to protect the gain.')}else{a='book';w.push('Target '+h.tg+'% reached and the trend or momentum is weakening. Booking profit now is sensible.')}}
+ else if(rsi!=null&&rsi>=78&&pnl>.05){a='book';w.push('RSI is '+rsi.toFixed(0)+' (overheated) while you are in profit. Consider booking part profit.')}
+ else if(up===false&&tx.mom<-.05&&pnl<0){a='exit';w.push('Below its long-term average, down '+p(-tx.mom)+' in 6 months and you are at a loss. Trend is against you; consider exiting before the stop.')}
+ else if(up&&rsi!=null&&rsi<38&&pnl<0&&pnl>-.1){a='add';w.push('Uptrend intact but the price has pulled back (RSI '+rsi.toFixed(0)+'). Possible chance to add a little, only if it fits your plan.')}
+ else{w.push(pnl>=0?'In profit and nothing signals an exit yet.':'Small loss and the stop-loss has not been hit.')}
+ if(up!==null)w.push(up?'Trend: above its '+(tx.ma200?'200':'50')+'-day average.':'Trend: below its '+(tx.ma200?'200':'50')+'-day average.');
+ if(rsi!=null)w.push('RSI '+rsi.toFixed(0)+(rsi>70?' (high)':rsi<30?' (low)':' (normal)')+'.');
+ w.push('Sell alert at '+rs(stopP)+' · Target '+rs(tgtP));
+ return{a,label:LAB[a][0],cls:LAB[a][1],why:w,tgtP,stopP,pnl,px,peak,tx}}
+const ORD={sell:0,exit:1,book:2,add:3,trail:4,hold:5};
+function notify(t,b){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}try{if(window.Notification&&Notification.permission==='granted')new Notification(t,{body:b})}catch(e){}}
+function checkAlerts(){HOLD.forEach(h=>{const a=advise(h);if(!a)return;const prev=AL[h.s];AL[h.s]=a.a;if(prev!==a.a&&['sell','book','exit','add'].includes(a.a)){NOTE.unshift(h.s+' → '+a.label+': '+a.why[0]);notify(h.s+' → '+a.label,a.why[0])}});NOTE=NOTE.slice(0,6);ls('al',JSON.stringify(AL));ls('nt',JSON.stringify(NOTE))}
+
+/* ---------- live polling ---------- */
+async function poll(){if(polling)return;polling=true;
+ try{const hs=HOLD.map(h=>h.s),ws=(S.u!=='pf'||tickN%4===0)?myList():[],syms=[...new Set([...hs,...ws])],q=[...syms];
+  await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length){const s=q.shift(),r=await quote(s);if(r)Q[s]=r}}));
+  HOLD.forEach(h=>{const x=Q[h.s];if(x&&x.p>(h.hp||0))h.hp=x.p});saveH();
+  const need=hs.filter(s=>!TX[s]||Date.now()-TX[s].ts>6*36e5);for(const s of need){try{await loadTX(s)}catch(e){}}
+  Q_AT=Date.now();ls('qat',Q_AT);ls('qt',JSON.stringify(Q));checkAlerts()}catch(e){}
+ polling=false;tickN++;drawAll()}
+function tick(){const open=mktOpen();if(document.hidden){setTimeout(tick,5000);return}poll().finally(()=>setTimeout(tick,open?15000:300000))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+setInterval(liveStatus,1000);
+function liveStatus(){const o=mktOpen();$('lv').innerHTML='<span class="dot '+(o?'live':'')+'"></span>'+(o?'LIVE · ':'Market closed · ')+(Q_AT?'prices '+tm(Q_AT):'loading prices…')+(o?' · auto-refresh 15s':'')}
+
+/* ---------- portfolio UI ---------- */
+function drawPF(){let inv=0,cur=0,day=0;
+ const rows=HOLD.map(h=>{const q=Q[h.s],a=advise(h);inv+=h.q*h.bp;if(q){cur+=h.q*q.p;day+=h.q*(q.p-q.pc)}else cur+=h.q*h.bp;return{h,q,a}});
+ const tp=cur-inv;
+ $('sum').innerHTML='<div><small>Invested</small><b>'+rs(inv)+'</b></div><div><small>Current value</small><b>'+rs(cur)+'</b></div><div><small>Total profit / loss</small><b class="'+(tp>=0?'up':'dn')+'">'+rsg(tp)+(inv?' ('+pf1(tp/inv)+')':'')+'</b></div><div><small>Today</small><b class="'+(day>=0?'up':'dn')+'">'+rsg(day)+'</b></div>'+(REAL?'<div style="grid-column:1/-1"><small>Booked profit / loss from sold shares</small><b class="'+(REAL>=0?'up':'dn')+'">'+rsg(REAL)+'</b></div>':'');
+ rows.sort((x,y)=>(x.a?ORD[x.a.a]:6)-(y.a?ORD[y.a.a]:6));
+ $('hl').innerHTML=rows.length?rows.map(({h,q,a})=>{const px=q?q.p:h.bp,pnl=px/h.bp-1,amt=(px-h.bp)*h.q;
+  return'<button class="row" data-h="'+h.s+'"><div class="grow"><span class="sym">'+h.s+'</span><span class="px">'+(q?rs(px):'…')+(q?' <span class="'+(px>=q.pc?'up':'dn')+'">'+pf1(px/q.pc-1)+'</span>':'')+'</span><div class="sub">'+h.q+' × '+rs(h.bp)+' · <b class="'+(pnl>=0?'up':'dn')+'">'+rsg(amt)+' ('+pf1(pnl)+')</b></div>'+(a?'<div class="sub">Target '+rs(a.tgtP)+' · Sell alert '+rs(a.stopP)+'</div>':'')+'</div><span class="pill '+(a?a.cls:'hold')+'">'+(a?a.label:'LOADING')+'</span></button>'}).join(''):'<div class="empty">No stocks yet. Tap <b>Add a stock I bought</b> and I will track it live and tell you when to book profit or cut loss.</div>';
+ $('nb').innerHTML=NOTE.length?NOTE.map((n,i)=>'<div class="al"><span>🔔 '+n+'</span><button data-n="'+i+'" aria-label="Dismiss">✕</button></div>').join(''):''}
+$('nb').onclick=e=>{const i=e.target.dataset.n;if(i!==undefined){NOTE.splice(+i,1);ls('nt',JSON.stringify(NOTE));drawPF()}};
+function openH(s){const h=HOLD.find(x=>x.s===s);if(!h)return;const a=advise(h),q=Q[s];if(!a){return}
+ const inv=h.q*h.bp,cur=h.q*a.px,tx=a.tx;
+ $('shc').innerHTML='<div class="big">'+s+' <span class="px">'+rs(a.px)+'</span></div><span class="pill vd '+a.cls+'">'+a.label+'</span><ul>'+a.why.map(t=>'<li>'+t+'</li>').join('')+'</ul>'+
+ '<div class="grid"><div><small>Quantity</small><b>'+h.q+'</b></div><div><small>Avg buy price</small><b>'+rs(h.bp)+'</b></div><div><small>Invested</small><b>'+rs(inv)+'</b></div><div><small>Current value</small><b>'+rs(cur)+'</b></div><div><small>Profit / loss</small><b class="'+(a.pnl>=0?'up':'dn')+'">'+rsg(cur-inv)+'</b></div><div><small>Highest since buy</small><b>'+rs(a.peak)+'</b></div><div><small>Day range</small><b>'+(q&&q.lo?rs(q.lo)+' – '+rs(q.hi):'–')+'</b></div><div><small>200-day average</small><b>'+(tx&&tx.ma200?rs(tx.ma200):'–')+'</b></div></div>'+
+ '<div class="two"><div><label for="et">Target %</label><input class="in" id="et" type="number" value="'+h.tg+'"></div><div><label for="esl">Stop-loss %</label><input class="in" id="esl" type="number" value="'+h.sl+'"></div></div><button class="sec" id="esv">Save target and stop-loss</button>'+
+ '<label>Sold some or all? Record it</label><div class="two"><input class="in" id="sq" type="number" value="'+h.q+'" max="'+h.q+'" aria-label="Quantity sold"><input class="in" id="sp" type="number" step="0.01" value="'+a.px.toFixed(2)+'" aria-label="Sell price"></div><button class="sec" id="sell">Record sale</button><button class="sec" id="cl">Close</button>';
+ $('sh').classList.add('on');
+ $('esv').onclick=()=>{h.tg=+$('et').value||h.tg;h.sl=+$('esl').value||h.sl;saveH();checkAlerts();drawPF();openH(s)};
+ $('sell').onclick=()=>{const sq=Math.min(h.q,+$('sq').value),sp=+$('sp').value;if(!(sq>0)||!(sp>0))return;REAL+=(sp-h.bp)*sq;ls('real',REAL);h.q-=sq;if(h.q<=0.000001){HOLD=HOLD.filter(x=>x!==h);delete AL[s]}saveH();$('sh').classList.remove('on');drawPF()};
+ $('cl').onclick=()=>$('sh').classList.remove('on')}
+$('hl').onclick=e=>{const r=e.target.closest('.row');if(r)openH(r.dataset.h)};
+$('addb').onclick=()=>{['as','aq','ab','at','asl','ad2'].forEach(i=>$(i).value='');$('aerr').textContent='';$('ad').classList.add('on');try{window.Notification&&Notification.permission==='default'&&Notification.requestPermission()}catch(e){}};
+$('adcl').onclick=()=>$('ad').classList.remove('on');$('ad').onclick=e=>{if(e.target.id==='ad')$('ad').classList.remove('on')};
+$('adok').onclick=async()=>{const s=$('as').value.trim().toUpperCase().replace(/\.NS$/,''),q=+$('aq').value,b=+$('ab').value,dt=$('ad2').value,tg=+$('at').value||S.tg,sl=+$('asl').value||8;
+ if(!/^[A-Z0-9&.-]{1,20}$/.test(s)||!(q>0)||!(b>0)){$('aerr').textContent='Enter the symbol, quantity and buy price.';return}
+ $('adok').disabled=true;$('aerr').textContent='Checking '+s+'…';
+ const [qq,h]=await Promise.all([quote(s),hist(s,'5y').catch(()=>null)]);
+ if(!qq){$('aerr').textContent='Could not find '+s+' on NSE. Check the symbol and internet.';$('adok').disabled=false;return}
+ Q[s]=qq;let hp=Math.max(b,qq.p);if(h){const t=tech(h);if(t)TX[s]=t;const since=dt?new Date(dt).getTime()/1000:Date.now()/1000-86400;h.c.forEach((x,i)=>{if(h.t[i]>=since)hp=Math.max(hp,x)})}
+ const e=HOLD.find(x=>x.s===s);if(e){const nq=e.q+q;e.bp=(e.q*e.bp+q*b)/nq;e.q=nq;e.tg=tg;e.sl=sl;e.hp=Math.max(e.hp||0,hp)}else HOLD.push({s,q,bp:b,tg,sl,hp,d:dt||new Date().toISOString().slice(0,10)});
+ saveH();ls('tx',JSON.stringify(TX));ls('qt',JSON.stringify(Q));$('adok').disabled=false;$('ad').classList.remove('on');checkAlerts();drawAll()};
+
+/* ---------- watchlist scanner (unchanged logic) ---------- */
 function met({c,v}){const N=250,L=c.length;if(L<N+40)return null;const last=c[L-1],hi=Math.max(...c.slice(-N)),r=[];for(let i=0;i+N<L;i++)r.push(c[i+N]/c[i]-1);
  const d=c.slice(1).map((x,i)=>x/c[i]-1),m=avg(d),hits={};[10,15,20,25].forEach(t=>hits[t]=r.filter(x=>x>=t/100).length/r.length);let pk=0,dd=0;c.forEach(x=>{pk=Math.max(pk,x);dd=Math.min(dd,x/pk-1)});
  const lq=avg(c.slice(-60).map((x,i)=>x*v[L-60+i]));
  return{last,below:1-last/hi,trend:last>avg(c.slice(-200)),mom:last/c[L-126]-1,vol:Math.sqrt(avg(d.map(x=>(x-m)**2)))*Math.sqrt(252),hits,loss:r.filter(x=>x<0).length/r.length,worst:Math.min(...r),dd,liq:lq,t:Date.now()}}
-async function universe(){if(S.u==='my')return myList();let u=[];try{u=JSON.parse(ls('uni')||'[]')}catch(e){}if(u.length>500)return u;
+async function universe(){if(S.u==='my')return myList();let u=J('uni',[]);if(u.length>500)return u;
  try{const t=await(await fetch('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv',{headers:H})).text();u=t.split('\n').slice(1).map(l=>l.split(',')).filter(a=>a[2]&&/^\s*(EQ|BE)/.test(a[2])).map(a=>a[0].trim());if(u.length>500)ls('uni',JSON.stringify(u))}catch(e){}
  if(u.length<500)$('st').textContent='Could not load the full NSE list. Check internet, or add symbols in Settings.';return u.length?u:myList()}
 async function scan(){if(busy){stop=true;return}busy=true;stop=false;$('go').textContent='Stop scan';$('go').classList.add('stop');
@@ -65,8 +162,8 @@ async function scan(){if(busy){stop=true;return}busy=true;stop=false;$('go').tex
  ls('mx',JSON.stringify(MX));if(!stop&&syms.length)$('st').textContent='Updated '+new Date().toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});else if(stop)$('st').textContent='Scan stopped. Results so far are saved.'}
  catch(e){$('st').textContent='Something went wrong. Tap Scan now.'}
  busy=false;$('bar').style.width='0';$('go').textContent='Scan now';$('go').classList.remove('stop');draw()}
-function rows(){let u;try{u=S.u==='my'?myList():JSON.parse(ls('uni')||'[]')}catch(e){u=[]}if(S.u==='all'&&!u.length)u=Object.keys(MX);
- const a=u.filter(s=>MX[s]).map(s=>({s,...MX[s],h:MX[s].hits[S.tg],sc:0}));if(!a.length)return a;
+function rows(){let u=S.u==='my'?myList():J('uni',[]);if(S.u==='all'&&!u.length)u=Object.keys(MX);
+ const a=u.filter(s=>MX[s]).map(s=>({s,...MX[s],last:Q[s]?Q[s].p:MX[s].last,h:MX[s].hits[S.tg],sc:0}));if(!a.length)return a;
  const pc=(k,hb)=>{[...a].sort((x,y)=>x[k]-y[k]).forEach((x,i)=>{const q=i/Math.max(1,a.length-1);x.sc+=hb?q:1-q})};pc('mom',1);pc('vol',0);pc('h',1);pc('loss',0);pc('dd',1);a.forEach(x=>{x.sc=(x.sc+(x.trend?1:0))/6;verdict(x)});return a}
 function verdict(x){const pen=x.last<20,low=x.liq<1e6,w=[];
  const bad=(!x.trend&&x.mom<-.05)||x.loss>.55||x.dd<-.65||(pen&&x.vol>.6);
@@ -84,9 +181,12 @@ function draw(){const a=rows(),cnt={all:a.length,buy:0,wait:0,avoid:0,pen:0};a.f
 function open(s){const x=rows().find(r=>r.s===s);if(!x)return;const f=FD[s];
  $('shc').innerHTML=`<div class="big">${s} <span class="px">₹${x.last.toFixed(2)}</span></div><span class="pill vd ${x.v}">${VL[x.v]}</span><ul>${x.w.map(t=>`<li>${t}</li>`).join('')}</ul>
  <div class="grid"><div><small>Below 52-week high</small><b>${p(x.below)}</b></div><div><small>Worst 12 months</small><b style="color:var(--dn)">${p(x.worst)}</b></div><div><small>Biggest fall from a peak</small><b>${p(x.dd)}</b></div><div><small>Yearly ups and downs</small><b>${p(x.vol)}</b></div><div><small>P/E</small><b>${f?f['Stock P/E']||'–':'…'}</b></div><div><small>ROE / ROCE</small><b>${f?(f['ROE']||'–')+' / '+(f['ROCE']||'–'):'…'}</b></div></div>
- ${f?'':'<button class="sec" id="fund">Load P/E, ROE and ROCE</button>'}<p class="note">Rule-based signal from past prices. Not a prediction or advice. Verify on NSE India.</p><button class="sec" id="cl">Close</button>`;
- $('sh').classList.add('on');$('fund')&&($('fund').onclick=async()=>{$('fund').textContent='Loading…';FD[s]=await fund(s);open(s)});$('cl').onclick=()=>$('sh').classList.remove('on')}
+ ${f?'':'<button class="sec" id="fund">Load P/E, ROE and ROCE</button>'}<button class="sec" id="own">I bought this: add to portfolio</button><p class="note">Rule-based signal from past prices. Not a prediction or advice. Verify on NSE India.</p><button class="sec" id="cl">Close</button>`;
+ $('sh').classList.add('on');$('fund')&&($('fund').onclick=async()=>{$('fund').textContent='Loading…';FD[s]=await fund(s);open(s)});$('cl').onclick=()=>$('sh').classList.remove('on');
+ $('own').onclick=()=>{$('sh').classList.remove('on');$('addb').click();$('as').value=s;$('ab').value=x.last.toFixed(2)}}
 async function fund(s){for(const u of ['https://www.screener.in/company/'+s+'/consolidated/','https://www.screener.in/company/'+s+'/']){try{const r=await fetch(u,{headers:H});if(!r.ok)continue;const h=await r.text(),o={},re=/<span class="name">\s*([^<]+?)\s*<\/span>[\s\S]*?<span class="number">([\d,.\-]+)<\/span>/g;let m;while((m=re.exec(h)))if(!o[m[1]])o[m[1]]=m[2];if(Object.keys(o).length)return o}catch(e){}}return{}}
+
+/* ---------- wiring ---------- */
 $('list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.s);if(e.target.id==='more'){S.lim+=50;draw()}};
 $('chips').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;S.lim=50;draw()}};
 $('q').oninput=e=>{S.q=e.target.value.trim().toUpperCase();S.lim=50;draw()};
@@ -94,11 +194,10 @@ $('sh').onclick=e=>{if(e.target.id==='sh')$('sh').classList.remove('on')};
 $('go').onclick=scan;$('gear').onclick=()=>$('set').classList.add('on');
 $('tgs').innerHTML=[10,15,20,25].map(t=>`<button class="chip ${S.tg===t?'on':''}" data-t="${t}">${t}%</button>`).join('');
 $('tgs').onclick=e=>{if(e.target.dataset.t){S.tg=+e.target.dataset.t;ls('tg',S.tg);[...$('tgs').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===S.tg));draw()}};
-$('ok').onclick=()=>{ls('wl',myList().join(','));$('set').classList.remove('on');draw()};
+$('ok').onclick=()=>{ls('wl',myList().join(','));$('set').classList.remove('on');draw();poll()};
 $('set').onclick=e=>{if(e.target.id==='set')$('set').classList.remove('on')};
-document.querySelector('.seg').onclick=e=>{const u=e.target.dataset.u;if(!u)return;S.u=u;ls('u',u);S.f='all';seg();draw();if(u==='all'&&!Object.keys(MX).some(s=>!myList().includes(s)))$('st').textContent='Tap Scan now to load all NSE stocks. It uses about 80 MB and takes several minutes.'};
-function seg(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.u))}
-seg();draw();
-const last=Math.max(0,...Object.values(MX).map(m=>m.t));if(last)$('st').textContent='Last update '+new Date(last).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-if(S.u==='my'&&Date.now()-last>6*36e5)scan();
+document.querySelector('.seg').onclick=e=>{const u=e.target.dataset.u;if(!u)return;S.u=u;ls('u',u);S.f='all';drawAll();if(u!=='pf')poll();
+ if(u==='all'&&!Object.keys(MX).some(s=>!myList().includes(s)))$('st').textContent='Tap Scan now to load all NSE stocks. It uses about 80 MB and takes several minutes.'};
+function drawAll(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.u));$('pfv').classList.toggle('hide',S.u!=='pf');$('wlv').classList.toggle('hide',S.u==='pf');drawPF();if(S.u!=='pf')draw();liveStatus()}
+drawAll();tick();
 </script></body></html>
