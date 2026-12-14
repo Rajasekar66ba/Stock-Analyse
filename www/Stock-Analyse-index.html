@@ -493,7 +493,7 @@ $('pkq').oninput=e=>{PKS=e.target.value.trim().toUpperCase();drawPK();clearTimeo
 
 /* ===== Global news intelligence (GDELT public news index) ===== */
 let NEWS=J('global_news',[]),NEWS_FILTER='all',NEWS_SEEN=J('global_news_seen',[]),NEWS_BUSY=false;
-const NEWS_QUERY='(world trade OR tariff OR sanctions OR export controls OR central bank OR interest rates OR inflation OR oil prices OR supply chain OR shipping disruption OR semiconductor restrictions OR OPEC OR trade agreement OR earnings outlook)';
+const NEWS_QUERY='(tariff OR sanctions OR trade agreement OR export controls OR central bank OR interest rates OR inflation OR oil OR OPEC OR supply chain OR shipping OR semiconductor)';
 const NEWS_TERMS={risk:['tariff','sanction','war','conflict','attack','blockade','recession','default','downgrade','export ban','shortage','disruption','inflation','rate hike','selloff','crisis','embargo'],up:['trade deal','agreement','ceasefire','rate cut','stimulus','surplus','record exports','production increase','approval','investment','capacity expansion','demand rises']};
 const NEWS_SECTORS=[['Energy',['oil','crude','opec','gas','lng','energy','renewable']],['Technology & Semiconductors',['semiconductor','chip','ai','technology','export control','electronics']],['Automobiles',['automobile','auto','ev','electric vehicle','car','battery']],['Banks & Financials',['central bank','interest rate','bank','credit','bond','yield','inflation']],['Metals & Mining',['gold','copper','aluminium','steel','lithium','iron ore']],['Shipping & Industrials',['shipping','freight','port','supply chain','logistics','container']],['Consumer & Agriculture',['food','wheat','rice','sugar','cotton','consumer','agriculture','fertilizer']]];
 function newsClass(a){const t=(a.title||'').toLowerCase();const r=NEWS_TERMS.risk.some(k=>t.includes(k)),u=NEWS_TERMS.up.some(k=>t.includes(k));return r&&!u?'risk':u&&!r?'opportunity':'neutral'}
@@ -543,10 +543,15 @@ async function collectGlobalNews(force = false) {
     }
 
     if (res.status === 429) {
-      const retryAfter = Number(res.headers.get('Retry-After'));
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : 15 * 60 * 1000;
+      const retryHeader = res.headers.get('Retry-After');
+      const retrySeconds = Number(retryHeader);
+      const retryDate = retryHeader && !Number.isFinite(retrySeconds)
+        ? Date.parse(retryHeader) : NaN;
+      const waitMs = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? retrySeconds * 1000
+        : Number.isFinite(retryDate) && retryDate > Date.now()
+          ? retryDate - Date.now()
+          : 20 * 60 * 1000;
       NEWS_RETRY_AT = Date.now() + Math.min(waitMs, 60 * 60 * 1000);
       localStorage.setItem('global_news_retry_at', String(NEWS_RETRY_AT));
       throw new Error('HTTP 429: the news provider is rate-limiting requests. Saved headlines are kept; retry after the cooldown.');
@@ -604,7 +609,18 @@ async function collectGlobalNews(force = false) {
     $('newsScan').disabled = false;
   }
 }
-$('newsScan').onclick=collectGlobalNews;$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Browser alerts enabled. Keep the app open for new-news alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length)drawNews();setInterval(()=>{if(S.u==='news'&&!document.hidden&&NEWS.length)collectGlobalNews(false)},30*60*1000);
+$('newsScan').addEventListener('click',()=>collectGlobalNews(true));$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Browser alerts enabled. Keep the app open for new-news alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length){
+  drawNews();
+  const age=NEWS_LAST_SUCCESS?Math.max(0,Math.floor((Date.now()-NEWS_LAST_SUCCESS)/60000)):null;
+  $('newsStatus').textContent=age===null?'Showing saved headlines. Last update time unavailable.':
+    'Showing '+NEWS.length+' saved headlines · last successful update '+age+' minute(s) ago.';
+}
+setInterval(()=>{
+  if(S.u==='news'&&!document.hidden&&NEWS.length&&
+     Date.now()-NEWS_LAST_SUCCESS>=45*60*1000){
+    collectGlobalNews(false);
+  }
+},5*60*1000);
 
 drawAll();tick();pkLoop();
 </script></body></html>
