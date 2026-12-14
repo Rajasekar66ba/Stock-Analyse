@@ -54,6 +54,37 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Enable Android hardware back navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+          files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if not files:
+              sys.exit("MainActivity.java not found after Capacitor sync")
+          p = files[0]
+          text = p.read_text(encoding="utf-8")
+          if "window.__handleAppBack" in text:
+              print("Back navigation override already present")
+              raise SystemExit(0)
+          pattern = r"(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)"
+          m = re.search(pattern, text)
+          if not m:
+              sys.exit("Could not identify Capacitor MainActivity class")
+          method = r'''
+              @Override
+              public void onBackPressed() {
+                  if (bridge != null && bridge.getWebView() != null && bridge.getWebView().canGoBack()) {
+                      bridge.getWebView().goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          '''
+          text = text[:m.end()] + method + text[m.end():]
+          p.write_text(text, encoding="utf-8")
+          print("Installed Android WebView back-stack handling in", p)
+          PY
 
       - name: Configure permanent release signing
         env:
