@@ -76,7 +76,62 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
-          python3 scripts/configure-release.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, sys
+
+          gradle_file = Path("android/app/build.gradle")
+          if not gradle_file.is_file():
+              sys.exit("ERROR: android/app/build.gradle was not generated.")
+          text = gradle_file.read_text(encoding="utf-8")
+
+          if not re.search(r'(?m)^\s*applicationId\s+["\']com\.mystocks\.app["\']', text):
+              sys.exit("ERROR: Expected applicationId com.mystocks.app not found; refusing to change app identity.")
+
+          android_match = re.search(r'(?m)^android\s*\{', text)
+          if not android_match:
+              sys.exit("ERROR: Could not find android { } block.")
+
+          if "signingConfigs" not in text:
+              signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+              text = text[:android_match.end()] + signing_block + text[android_match.end():]
+
+          build_types = re.search(r'(?m)^\s*buildTypes\s*\{', text)
+          if not build_types:
+              sys.exit("ERROR: Could not find buildTypes { } block.")
+          release = re.search(r'(?m)^\s*release\s*\{', text[build_types.end():])
+          if not release:
+              sys.exit("ERROR: Could not find release build type.")
+          release_start = build_types.end() + release.end()
+          if not re.search(r'(?m)^\s*signingConfig\s+signingConfigs\.release\b', text[release_start:]):
+              text = text[:release_start] + "\n            signingConfig signingConfigs.release" + text[release_start:]
+
+          version_code = os.environ.get("VERSION_CODE", "").strip()
+          if not version_code.isdigit() or int(version_code) < 1:
+              sys.exit("ERROR: Invalid GitHub run number for versionCode.")
+
+          default_config = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', text)
+          if not default_config:
+              sys.exit("ERROR: Could not find defaultConfig block.")
+          block = default_config.group(1)
+          if not re.search(r'(?m)^\s*versionCode\s+\d+\s*$', block):
+              sys.exit("ERROR: No numeric versionCode found in defaultConfig.")
+          block = re.sub(r'(?m)^(\s*)versionCode\s+\d+\s*$', rf'\g<1>versionCode {version_code}', block, count=1)
+          text = text[:default_config.start(1)] + block + text[default_config.end(1):]
+          text = re.sub(r'(?m)^(\s*)versionName\s+["\'][^"\']*["\']\s*$', rf'\g<1>versionName "1.{version_code}"', text, count=1)
+
+          gradle_file.write_text(text, encoding="utf-8")
+          print(f"Release signing configured; versionCode={version_code}; app ID unchanged.")
+          PY
 
       - name: Build signed release APK (retry transient repository errors)
         env:
