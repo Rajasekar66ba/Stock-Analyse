@@ -502,8 +502,109 @@ function newsEsc(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 function newsTime(x){const d=new Date(x);return isNaN(d)?'Time unavailable':d.toLocaleString()}
 function drawNews(){if(!$('newsList'))return;const items=NEWS_FILTER==='all'?NEWS:NEWS.filter(a=>a.signal===NEWS_FILTER);$('newsFilters').querySelectorAll('[data-nf]').forEach(b=>b.classList.toggle('on',b.dataset.nf===NEWS_FILTER));const counts={risk:NEWS.filter(x=>x.signal==='risk').length,opportunity:NEWS.filter(x=>x.signal==='opportunity').length,neutral:NEWS.filter(x=>x.signal==='neutral').length};$('newsSummary').innerHTML='<b>'+NEWS.length+'</b> headlines collected · <span class="news-down">'+counts.risk+' risk flags</span> · <span class="news-up">'+counts.opportunity+' potential tailwinds</span> · '+counts.neutral+' monitor. These are headline classifications only; they do not establish stock-price direction.';
  $('newsList').innerHTML=items.length?items.map(a=>{const c=a.signal==='risk'?'news-down':a.signal==='opportunity'?'news-up':'news-neutral';const labs=(a.sectors||[]).map(x=>'<span class="news-tag">'+newsEsc(x)+'</span>').join('');return '<article class="news-card"><div class="news-meta"><span>'+newsEsc(a.domain||'News source')+'</span><span>'+newsEsc(newsTime(a.date))+'</span></div><div class="news-title"><a href="'+newsEsc(a.url)+'" target="_blank" rel="noopener">'+newsEsc(a.title)+'</a></div><span class="news-tag '+c+'">'+(a.signal==='risk'?'RISK TO REVIEW':a.signal==='opportunity'?'POTENTIAL TAILWIND':'MONITOR')+'</span>'+labs+'<p class="note">'+(a.signal==='risk'?'Check exposed companies, input costs, trade routes and demand sensitivity.':a.signal==='opportunity'?'Check which listed companies may benefit, and confirm with filings and price/volume data.':'Headline needs context before assigning a market impact.')+'</p></article>'}).join(''):'<div class="news-empty">No headlines in this filter. Collect news to refresh.</div>'}
-async function collectGlobalNews(){if(NEWS_BUSY)return;NEWS_BUSY=true;$('newsStatus').textContent='Collecting global trade and macro headlines…';$('newsScan').disabled=true;try{const url='https://api.gdeltproject.org/api/v2/doc/doc?query='+encodeURIComponent(NEWS_QUERY)+'&mode=ArtList&format=json&maxrecords=50&sort=HybridRel&timespan=24h';const res=await fetch(url,{headers:{'Accept':'application/json'}});if(!res.ok)throw Error('News provider returned HTTP '+res.status);const data=await res.json();const arts=(data.articles||[]).filter(a=>a.title&&a.url&&/^https?:\/\//i.test(a.url)).map(a=>({title:a.title,url:a.url,domain:a.domain||'',date:a.seendate||a.datetime||'',signal:newsClass(a),sectors:newsSectors(a)}));const unique=[...new Map(arts.map(a=>[a.url,a])).values()];if(!unique.length)throw Error('No matching headlines returned. Try again later.');NEWS=unique;ls('global_news',JSON.stringify(NEWS));$('newsStatus').textContent='Updated '+new Date().toLocaleString()+' · '+NEWS.length+' unique headlines · last 24 hours.';drawNews();const fresh=NEWS.filter(a=>!NEWS_SEEN.includes(a.url));const flagged=fresh.filter(a=>a.signal!=='neutral');if(flagged.length&&'Notification'in window&&Notification.permission==='granted'){flagged.slice(0,3).forEach(a=>{try{new Notification('Global market '+(a.signal==='risk'?'risk alert':'potential tailwind'),{body:a.title})}catch(e){}})}NEWS_SEEN=[...NEWS_SEEN,...NEWS.map(a=>a.url)].slice(-500);ls('global_news_seen',JSON.stringify(NEWS_SEEN));}catch(e){$('newsStatus').textContent='Could not load news: '+e.message+'. Check internet access and retry.';if(!NEWS.length)$('newsList').innerHTML='<div class="news-empty">News feed unavailable right now. Existing stock tools remain available.</div>'}finally{NEWS_BUSY=false;$('newsScan').disabled=false}}
-$('newsScan').onclick=collectGlobalNews;$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Browser alerts enabled. Keep the app open for new-news alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length)drawNews();setInterval(()=>{if(S.u==='news')collectGlobalNews()},15*60*1000);
+let NEWS_RETRY_AT = Number(localStorage.getItem('global_news_retry_at') || 0);
+let NEWS_LAST_SUCCESS = Number(localStorage.getItem('global_news_last_success') || 0);
+
+async function collectGlobalNews(force = false) {
+  if (NEWS_BUSY) return;
+
+  const now = Date.now();
+  if (now < NEWS_RETRY_AT) {
+    const mins = Math.max(1, Math.ceil((NEWS_RETRY_AT - now) / 60000));
+    $('newsStatus').textContent = `News provider cooldown: please retry in about ${mins} minute(s).`;
+    return;
+  }
+  if (!force && NEWS.length && now - NEWS_LAST_SUCCESS < 30 * 60 * 1000) {
+    $('newsStatus').textContent = 'Showing saved headlines. Next refresh is available in ' +
+      Math.max(1, Math.ceil((30 * 60 * 1000 - (now - NEWS_LAST_SUCCESS)) / 60000)) + ' minute(s).';
+    drawNews();
+    return;
+  }
+
+  NEWS_BUSY = true;
+  $('newsStatus').textContent = 'Collecting global trade and macro headlines…';
+  $('newsScan').disabled = true;
+
+  try {
+    const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query=' +
+      encodeURIComponent(NEWS_QUERY) +
+      '&mode=ArtList&format=json&maxrecords=25&sort=HybridRel&timespan=12h';
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get('Retry-After'));
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? retryAfter * 1000
+        : 15 * 60 * 1000;
+      NEWS_RETRY_AT = Date.now() + Math.min(waitMs, 60 * 60 * 1000);
+      localStorage.setItem('global_news_retry_at', String(NEWS_RETRY_AT));
+      throw new Error('HTTP 429: the news provider is rate-limiting requests. Saved headlines are kept; retry after the cooldown.');
+    }
+    if (!res.ok) {
+      if (res.status >= 500) {
+        NEWS_RETRY_AT = Date.now() + 5 * 60 * 1000;
+        localStorage.setItem('global_news_retry_at', String(NEWS_RETRY_AT));
+      }
+      throw new Error('News provider returned HTTP ' + res.status);
+    }
+
+    const data = await res.json();
+    const arts = (data.articles || [])
+      .filter(a => a.title && a.url && /^https?:\/\//i.test(a.url))
+      .map(a => ({
+        title: a.title,
+        url: a.url,
+        domain: a.domain || '',
+        date: a.seendate || a.datetime || '',
+        signal: newsClass(a),
+        sectors: newsSectors(a)
+      }));
+    const unique = [...new Map(arts.map(a => [a.url, a])).values()];
+    if (!unique.length) throw new Error('No matching headlines returned in this time window.');
+
+    NEWS = unique;
+    NEWS_LAST_SUCCESS = Date.now();
+    NEWS_RETRY_AT = 0;
+    localStorage.setItem('global_news_last_success', String(NEWS_LAST_SUCCESS));
+    localStorage.removeItem('global_news_retry_at');
+    ls('global_news', JSON.stringify(NEWS));
+    $('newsStatus').textContent = 'Updated ' + new Date().toLocaleString() +
+      ' · ' + NEWS.length + ' unique headlines · last 12 hours.';
+    drawNews();
+
+    const fresh = NEWS.filter(a => !NEWS_SEEN.includes(a.url));
+    const flagged = fresh.filter(a => a.signal !== 'neutral');
+    if (flagged.length && 'Notification' in window && Notification.permission === 'granted') {
+      flagged.slice(0, 3).forEach(a => {
+        try {
+          new Notification('Global market ' + (a.signal === 'risk' ? 'risk alert' : 'potential tailwind'), { body: a.title });
+        } catch (e) {}
+      });
+    }
+    NEWS_SEEN = [...NEWS_SEEN, ...NEWS.map(a => a.url)].slice(-500);
+    ls('global_news_seen', JSON.stringify(NEWS_SEEN));
+  } catch (e) {
+    $('newsStatus').textContent = 'News update failed: ' + e.message +
+      (NEWS.length ? ' Previously collected headlines remain available.' : ' Please retry later.');
+    if (NEWS.length) drawNews();
+    else $('newsList').innerHTML = '<div class="news-empty">News temporarily unavailable. Your other stock tools remain available.</div>';
+  } finally {
+    NEWS_BUSY = false;
+    $('newsScan').disabled = false;
+  }
+}
+$('newsScan').onclick=collectGlobalNews;$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Browser alerts enabled. Keep the app open for new-news alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length)drawNews();setInterval(()=>{if(S.u==='news'&&!document.hidden&&NEWS.length)collectGlobalNews(false)},30*60*1000);
 
 drawAll();tick();pkLoop();
 </script></body></html>
