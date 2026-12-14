@@ -32,3 +32,23 @@ remains com.mystocks.app.
 
 The APK build has not been run by this ZIP preparation step; run the GitHub
 Actions workflow to verify the Android build.
+
+
+MULTI-SOURCE GLOBAL NEWS INTELLIGENCE
+- GDELT public news index (JSON)
+- Google News search RSS
+- BBC Business RSS
+- CNBC World RSS
+- Yahoo Finance RSS
+
+The app requests feeds independently and in parallel. One provider's HTTP 429,
+timeout, or outage does not stop other feeds. Results are cached locally with
+collection timestamps and per-feed status. Similar headlines are grouped and
+the UI shows distinct publisher corroboration and source links. Provider
+availability and cross-origin access can vary by network/device. If all feeds
+fail, the last cached collection remains visible.
+
+News labels are headline-level triage only. Cross-source corroboration improves
+confidence that a report is being covered; it does not prove causality or
+predict price direction. Verify publisher reports, official filings and live
+market data before making any trade. No news-only BUY/SELL execution.
