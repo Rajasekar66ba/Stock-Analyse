@@ -56,6 +56,16 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <style>
 .news-wrap{max-width:640px;margin:0 auto;padding:0 14px 90px}.news-card{background:var(--panel,var(--card));border:1px solid var(--bd);border-radius:14px;padding:13px;margin:10px 0}.news-meta{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}.news-tag{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:800;background:var(--rb);margin:4px 4px 4px 0}.news-up{color:#16a34a}.news-down{color:#dc2626}.news-neutral{color:#ca8a04}.news-title{font-weight:750;line-height:1.35;margin:7px 0}.news-actions{display:flex;gap:8px;flex-wrap:wrap}.news-actions button{border:1px solid var(--bd);border-radius:10px;padding:9px 12px;background:transparent;color:inherit}.news-empty{padding:24px;text-align:center;color:var(--muted)}
 </style>
+
+<style>
+#newsReader{position:fixed;inset:0;z-index:99999;background:#100827;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#newsReader.on{display:flex}
+#newsReader .nrbar{display:flex;align-items:center;gap:10px;padding:12px;background:#24164f;border-bottom:1px solid #5945a4;color:#fff}
+#newsReader .nrbar button{background:#ffd21a;color:#160d30;border:0;border-radius:12px;padding:10px 15px;font-weight:700}
+#newsReader .nrtitle{flex:1;min-width:0;font-size:14px;line-height:1.35;max-height:42px;overflow:hidden}
+#newsReader iframe{border:0;flex:1;width:100%;background:#fff}
+#newsReader .nrnote{padding:8px 12px;color:#c9bde9;font-size:12px;background:#1b103c}
+</style>
 </head><body><div id="bar"></div>
 <header><div class="top"><div><h1>My Stocks</h1><span id="lv">Starting…</span></div><button class="ib" id="gear" aria-label="Settings">⚙</button></div></header>
 <main>
@@ -278,11 +288,57 @@ $('tgs').innerHTML=[10,15,20,25].map(t=>`<button class="chip ${S.tg===t?'on':''}
 $('tgs').onclick=e=>{if(e.target.dataset.t){S.tg=+e.target.dataset.t;ls('tg',S.tg);[...$('tgs').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===S.tg));draw()}};
 $('ok').onclick=()=>{ls('wl',parse('wl').join(','));ls('wlu',parse('wlu').join(','));$('set').classList.remove('on');draw();poll()};
 $('set').onclick=e=>{if(e.target.id==='set')$('set').classList.remove('on')};
-document.querySelector('.seg').onclick=e=>{const bt=e.target.closest('button'),u=bt&&bt.dataset.u;if(!u)return;S.u=u;ls('u',u);S.f='all';drawAll();if(u!=='pf'&&u!=='news')poll();if(u==='news'&&!NEWS.length)collectGlobalNews();
+document.querySelector('.seg').onclick=e=>{const bt=e.target.closest('button'),u=bt&&bt.dataset.u;if(!u)return;if(u!==S.u)pushAppTab(u);S.u=u;ls('u',u);S.f='all';drawAll();if(u!=='pf'&&u!=='news')poll();if(u==='news'&&!NEWS.length)collectGlobalNews();
  if(u==='all'&&!Object.keys(MX).some(s=>!myList().includes(s)))$('st').textContent='Tap Scan now to load all NSE stocks. It uses about 80 MB and takes several minutes.'};
 $('mk').onclick=e=>{const m=e.target.dataset.m;if(!m)return;S.m=m;ls('m',m);S.f='all';S.lim=50;drawAll();poll();if(m==='us'&&S.u==='all')$('st').textContent='All US stocks is a big list. Tap any stock to analyse it, or Scan now and Stop whenever you like.'};
 function drawIx(){const first=S.u==='pf'?(HOLD.length&&HOLD.every(h=>NSY(h.s))?'us':'in'):S.m;const L=[...IDX].sort((a,b)=>(a[2]===first?0:1)-(b[2]===first?0:1));
  $('ix').innerHTML=L.map(([k,n,m])=>{const q=Q[k],up=q&&q.p>=q.pc;return'<div class="ix"><small>'+n+'</small><b>'+(q?Number(q.p).toLocaleString(m==='in'?'en-IN':'en-US',{maximumFractionDigits:2}):'…')+'</b>'+(q?'<span class="'+(up?'up':'dn')+'">'+pf1(q.p/q.pc-1)+'</span>':'')+'</div>'}).join('')}
+
+/* ===== In-app news reader and app navigation history ===== */
+let NEWS_READER_OPEN=false;
+function ensureNewsReader(){
+ if($('newsReader'))return;
+ const el=document.createElement('section');el.id='newsReader';el.setAttribute('aria-label','News article reader');
+ el.innerHTML='<div class="nrbar"><button type="button" id="newsReaderBack">← Back</button><div class="nrtitle" id="newsReaderTitle">News article</div></div><iframe id="newsReaderFrame" title="News article" referrerpolicy="no-referrer"></iframe><div class="nrnote">Article is displayed inside My Stocks. Some publishers may restrict embedded viewing.</div>';
+ document.body.appendChild(el);
+ $('newsReaderBack').onclick=()=>closeNewsReader(false);
+}
+function openNewsReader(url,title){
+ if(!/^https?:\/\//i.test(String(url||'')))return;
+ ensureNewsReader();NEWS_READER_OPEN=true;
+ $('newsReaderTitle').textContent=String(title||'News article');
+ $('newsReaderFrame').src=url;$('newsReader').classList.add('on');
+ history.pushState({myStocksReader:true},'',location.pathname+location.search+'#article');
+}
+function closeNewsReader(fromPop){
+ if(!NEWS_READER_OPEN)return;
+ NEWS_READER_OPEN=false;$('newsReader').classList.remove('on');$('newsReaderFrame').src='about:blank';
+ if(!fromPop&&history.state&&history.state.myStocksReader)history.back();
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[data-news-url]');if(!a)return;
+ e.preventDefault();e.stopPropagation();openNewsReader(a.dataset.newsUrl,a.textContent.trim());
+});
+let APP_TAB_STACK=[S.u];
+function pushAppTab(tab){
+ if(APP_TAB_STACK[APP_TAB_STACK.length-1]!==tab)APP_TAB_STACK.push(tab);
+ history.pushState({myStocksTab:tab},'',location.pathname+location.search+'#'+tab);
+}
+window.addEventListener('popstate',e=>{
+ if(NEWS_READER_OPEN){closeNewsReader(true);return}
+ if(APP_TAB_STACK.length>1){
+  APP_TAB_STACK.pop();const tab=APP_TAB_STACK[APP_TAB_STACK.length-1];
+  S.u=tab;ls('u',tab);S.f='all';drawAll();
+  if(tab!=='pf'&&tab!=='news')poll();
+  if(tab==='news'&&!NEWS.length)collectGlobalNews();
+ }
+});
+window.__handleAppBack=function(){
+ if(NEWS_READER_OPEN){closeNewsReader(false);return true}
+ if(APP_TAB_STACK.length>1){history.back();return true}
+ return false;
+};
+
 function drawAll(){drawIx();document.querySelectorAll('#mk .chip').forEach(b=>b.classList.toggle('on',b.dataset.m===S.m));document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.u));$('pfv').classList.toggle('hide',S.u!=='pf');$('wlv').classList.toggle('hide',S.u==='pf'||S.u==='ts'||S.u==='pk'||S.u==='news');$('pkv').classList.toggle('hide',S.u!=='pk');$('tsv').classList.toggle('hide',S.u!=='ts');$('newsv').classList.toggle('hide',S.u!=='news');$('addb').classList.toggle('hide',S.u!=='pf');drawPF();if(S.u==='my'||S.u==='all')draw();if(S.u==='ts')drawTS();if(S.u==='pk')drawPK();liveStatus()}
 /* ===== Tony Stark: research + paper trading. Simulation only, no real orders. ===== */
 const TS={m:ls('tony_mode')||'5m'};let RPT=null,TSBUSY=false;
@@ -384,14 +440,14 @@ function finish(R,X,sw){let b=null;const why=[];
 function vdHtml(R){const b=R.bt,vd=R.vd||{ok:false,why:R.bad&&R.bad.length?R.bad:['No evidence.']};
  const past=b&&b.n>0?'<p class="note" style="color:inherit;padding:6px 0 0">Past results of this rule on '+esc(R.sym)+' ('+(R.sw?'daily, 5 years':R.m+', 60 days')+'): '+b.n+' trades. Target 1 reached first in '+p(b.p1)+', Target 2 in '+p(b.p2)+'. Average '+(b.exp>=0?'+':'')+b.exp.toFixed(2)+'R after costs. Latest third: '+(b.test.n?p(b.test.p1):'n/a')+' reached Target 1.</p>':'';
  if(vd.ok)return'<div class="vd2 yes"><b>BUY</b><p>Estimated chance to reach <b>Target 1</b> before the stop: <b>'+p(b.p1)+'</b> (likely range '+p(b.lo1)+' to '+p(b.hi1)+') and <b>Target 2</b>: '+p(b.p2)+', from '+b.n+' past setups on this stock. About '+Math.round((1-b.p1)*100)+' in 100 such trades did not reach Target 1. This is a historical estimate, not a promise of profit.</p>'+past+'</div>';
- return'<div class="vd2 no"><b>DON\'T BUY'+(R.bad&&R.bad.length?' · NO VERIFIED DATA':'')+'</b><ul>'+vd.why.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+past+'</div>'}
+ return'<div class="vd2 no"><b>FINAL DECISION: NO BUY'+(R.bad&&R.bad.length?' · NO VERIFIED DATA':'')+'</b>'+(R.dir&&R.dir!=='NEUTRAL'?'<p><b>Technical bias:</b> '+esc(R.dir)+'. This describes indicator direction only; it is not permission to enter a trade.</p>':'<p><b>Technical bias:</b> No clear directional edge.</p>')+'<p><b>Why the trade is blocked:</b></p><ul>'+vd.why.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+past+'</div>'}
 /* report card */
 const PILL={'BULLISH':'buy','BEARISH':'avoid','NEUTRAL':'hold','NO TRADE':'wait'};
 function repHtml(R){if(!R)return'';const d=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  let o='<div class="rp"><h3>'+esc(R.sym)+(R.name?' <span class="px">'+esc(R.name.slice(0,26))+'</span>':'')+'</h3><div class="sub">'+(R.ex||'NSE/BSE')+' · '+(R.type||'EQUITY')+' · '+(R.sw?'Swing, daily candles':'Intraday, '+R.m+' candles')+'</div>';
  o+='<div class="sub">Analysed '+d(R.at)+' · Source: '+R.src+(R.lastC?' · last candle '+d(R.lastC*1000):'')+' · '+(mktIN()?'market open':'market closed, last-session data')+'</div>';
  o+=vdHtml(R);if(R.bad.length)return o+'</div>';
- o+='<span class="pill vd '+PILL[R.cls]+'">'+R.cls+'</span>'+(R.dir&&R.dir!==R.cls?' <span class="sub">signal was '+R.dir+'</span>':'')+(R.dir==='BULLISH'||R.dir==='BEARISH'?' <span class="pill hold" style="transform:none">'+R.quality+' · '+Math.max(R.nb,R.ns)+'/8 checks</span>':'');
+ o+='<span class="pill vd '+PILL[R.cls]+'">'+(R.cls==='NO TRADE'?'FINAL: NO BUY':R.cls)+'</span>'+(R.dir&&R.dir!==R.cls?' <span class="sub">technical bias: '+R.dir+'</span>':'')+(R.dir==='BULLISH'||R.dir==='BEARISH'?' <span class="pill hold" style="transform:none">'+R.quality+' · '+Math.max(R.nb,R.ns)+'/8 checks</span>':'');
  if(R.why.length)o+='<ul>'+R.why.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  if(R.side){const L=R.side==='long',dw=L?'Buy':'Sell short';
   o+='<div class="plan'+(R.cls==='NO TRADE'?' dim':'')+'"><h4>Conditional plan: '+(L?'long':'short')+' · '+(R.status||'')+'</h4><div class="lv"><div><small>Trigger</small><b>'+f2(R.trig)+'</b></div><div><small>Entry zone</small><b>'+f2(L?R.trig:R.zone)+' to '+f2(L?R.zone:R.trig)+'</b></div><div><small>Stop / invalid</small><b>'+f2(R.stop)+'</b></div></div><div class="lv"><div><small>Target 1 (1R)</small><b>'+f2(R.t1)+'</b></div><div><small>Target 2 (2R)</small><b>'+f2(R.t2)+'</b></div><div><small>Target 3 (3R)</small><b>'+f2(R.t3)+'</b></div></div>';
@@ -593,7 +649,7 @@ function newsParseRss(xml,feed){const doc=new DOMParser().parseFromString(xml,'t
 async function newsFetch(feed){const now=Date.now(),retry=Number(NEWS_RETRY[feed.id]||0);if(now<retry)throw Error('cooldown until '+new Date(retry).toLocaleTimeString());const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),16000);try{const res=await fetch(feed.url,{headers:{Accept:feed.kind==='json'?'application/json':'application/rss+xml, application/xml, text/xml, */*'},signal:ctl.signal,cache:'no-store'});if(res.status===429){const wait=feed.id==='gdelt'?30*60*1000:10*60*1000;NEWS_RETRY[feed.id]=Date.now()+wait;ls('global_news_retry_by_source',JSON.stringify(NEWS_RETRY));throw Error('HTTP 429 rate limited; cooldown '+Math.round(wait/60000)+'m')}if(!res.ok)throw Error('HTTP '+res.status);if(feed.kind==='json'){const j=await res.json();return (j.articles||[]).map(a=>({title:a.title||'',url:a.url||'',domain:a.domain||newsHost(a.url),date:a.seendate||a.datetime||'',source:feed.name,sourceId:feed.id})).filter(a=>a.title&&/^https?:\/\//i.test(a.url))}return newsParseRss(await res.text(),feed)}finally{clearTimeout(timer)}}
 function newsMerge(raw){const groups=[];raw.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));raw.forEach(a=>{let g=groups.find(x=>newsSimilar(x,a));if(!g){g={title:a.title,url:a.url,date:a.date,domain:a.domain,articles:[],sources:[],sourceIds:[]};groups.push(g)}g.articles.push(a);if(!g.sources.includes(a.domain))g.sources.push(a.domain);if(!g.sourceIds.includes(a.sourceId))g.sourceIds.push(a.sourceId);if(new Date(a.date||0)>new Date(g.date||0)){g.title=a.title;g.url=a.url;g.date=a.date;g.domain=a.domain}});return groups.map(g=>{const text=g.articles.map(a=>a.title).join(' '),risk=NEWS_TERMS.risk.reduce((n,k)=>n+(text.toLowerCase().includes(k)?1:0),0),up=NEWS_TERMS.up.reduce((n,k)=>n+(text.toLowerCase().includes(k)?1:0),0);g.signal=risk>up?'risk':up>risk?'opportunity':'neutral';g.sectors=[...new Set(g.articles.flatMap(newsSectors))];g.sourceCount=g.sources.length;g.confidence=g.sourceCount>=3?'Higher cross-source corroboration':g.sourceCount===2?'Some cross-source corroboration':'Single-source report — verify independently';g.impactScore=Math.max(-5,Math.min(5,up-risk));return g}).sort((a,b)=>b.sourceCount-a.sourceCount||new Date(b.date||0)-new Date(a.date||0))}
 function drawNews(){if(!$('newsList'))return;const items=NEWS_FILTER==='all'?NEWS:NEWS.filter(a=>a.signal===NEWS_FILTER);$('newsFilters').querySelectorAll('[data-nf]').forEach(b=>b.classList.toggle('on',b.dataset.nf===NEWS_FILTER));const counts={risk:NEWS.filter(x=>x.signal==='risk').length,opportunity:NEWS.filter(x=>x.signal==='opportunity').length,neutral:NEWS.filter(x=>x.signal==='neutral').length};const active=NEWS_SOURCE_STATUS;const src=NEWS_FEEDS.map(f=>{const x=active[f.id]||{};return '<span class="news-tag">'+newsEsc(f.name)+': '+(x.ok?'OK':newsEsc(x.error||'not checked'))+'</span>'}).join(' ');$('newsSummary').innerHTML='<b>'+NEWS.length+'</b> grouped events · '+NEWS.reduce((n,x)=>n+x.sourceCount,0)+' source mentions · <span class="news-down">'+counts.risk+' risk</span> · <span class="news-up">'+counts.opportunity+' potential tailwind</span> · '+counts.neutral+' monitor.<p class="note">Sources checked: '+src+'</p><p class="note">Signals are headline-level triage, not verified causal forecasts. Multi-source corroboration raises confidence in the report, not certainty about price direction.</p>';
- $('newsList').innerHTML=items.length?items.map(a=>{const c=a.signal==='risk'?'news-down':a.signal==='opportunity'?'news-up':'news-neutral',labs=(a.sectors||[]).map(x=>'<span class="news-tag">'+newsEsc(x)+'</span>').join(''),links=a.articles.map(x=>'<a href="'+newsEsc(x.url)+'" target="_blank" rel="noopener">'+newsEsc(x.source||x.domain)+'</a>').join(' · ');return '<article class="news-card"><div class="news-meta"><span>'+newsEsc(a.sourceCount+' distinct publisher(s)')+'</span><span>'+newsEsc(newsTime(a.date))+'</span></div><div class="news-title"><a href="'+newsEsc(a.url)+'" target="_blank" rel="noopener">'+newsEsc(a.title)+'</a></div><span class="news-tag '+c+'">'+(a.signal==='risk'?'RISK TO REVIEW':a.signal==='opportunity'?'POTENTIAL TAILWIND':'MONITOR')+'</span><span class="news-tag">'+newsEsc(a.confidence)+'</span>'+labs+'<p class="note">Reports: '+links+'</p><p class="note">Impact assessment: '+(a.signal==='risk'?'Potential downside exposure; verify affected companies, input costs, policy details and actual filings.':a.signal==='opportunity'?'Potential positive catalyst; verify beneficiaries, order/revenue exposure and price-volume confirmation.':'Insufficient directional evidence; wait for more context.')+'</p></article>'}).join(''):'<div class="news-empty">No headlines available from successful sources yet. Check source status and try again later.</div>'}
+ $('newsList').innerHTML=items.length?items.map(a=>{const c=a.signal==='risk'?'news-down':a.signal==='opportunity'?'news-up':'news-neutral',labs=(a.sectors||[]).map(x=>'<span class="news-tag">'+newsEsc(x)+'</span>').join(''),links=a.articles.map(x=>'<a href="'+newsEsc(x.url)+'" data-news-url="'+newsEsc(x.url)+'" rel="noopener">'+newsEsc(x.source||x.domain)+'</a>').join(' · ');return '<article class="news-card"><div class="news-meta"><span>'+newsEsc(a.sourceCount+' distinct publisher(s)')+'</span><span>'+newsEsc(newsTime(a.date))+'</span></div><div class="news-title"><a href="'+newsEsc(a.url)+'" data-news-url="'+newsEsc(a.url)+'" rel="noopener">'+newsEsc(a.title)+'</a></div><span class="news-tag '+c+'">'+(a.signal==='risk'?'RISK TO REVIEW':a.signal==='opportunity'?'POTENTIAL TAILWIND':'MONITOR')+'</span><span class="news-tag">'+newsEsc(a.confidence)+'</span>'+labs+'<p class="note">Reports: '+links+'</p><p class="note">Impact assessment: '+(a.signal==='risk'?'Potential downside exposure; verify affected companies, input costs, policy details and actual filings.':a.signal==='opportunity'?'Potential positive catalyst; verify beneficiaries, order/revenue exposure and price-volume confirmation.':'Insufficient directional evidence; wait for more context.')+'</p></article>'}).join(''):'<div class="news-empty">No headlines available from successful sources yet. Check source status and try again later.</div>'}
 async function collectGlobalNews(force=false){if(NEWS_BUSY)return;const now=Date.now();if(!force&&NEWS.length&&now-NEWS_LAST_SUCCESS<15*60*1000){$('newsStatus').textContent='Showing cached multi-source intelligence · last successful collection '+newsTime(NEWS_LAST_SUCCESS);drawNews();return}NEWS_BUSY=true;$('newsScan').disabled=true;$('newsStatus').textContent='Checking independent news feeds in parallel…';try{const results=await Promise.all(NEWS_FEEDS.map(async f=>{try{const retry=Number(NEWS_RETRY[f.id]||0);if(Date.now()<retry)throw Error('cooldown until '+new Date(retry).toLocaleTimeString());const items=await newsFetch(f);NEWS_SOURCE_STATUS[f.id]={ok:true,checkedAt:Date.now(),count:items.length,error:''};return items}catch(e){NEWS_SOURCE_STATUS[f.id]={ok:false,checkedAt:Date.now(),count:0,error:e.message};return []}}));const raw=results.flat();ls('global_news_sources',JSON.stringify(NEWS_SOURCE_STATUS));if(!raw.length){if(NEWS.length){$('newsStatus').textContent='All feeds unavailable now; showing cached headlines. '+NEWS_FEEDS.map(f=>f.name+': '+(NEWS_SOURCE_STATUS[f.id].error||'')).join(' | ');drawNews();return}throw Error('All news feeds failed. '+NEWS_FEEDS.map(f=>f.name+': '+(NEWS_SOURCE_STATUS[f.id].error||'')).join(' | '))}const merged=newsMerge(raw);if(!merged.length)throw Error('Feeds responded but no usable headlines were returned.');NEWS=merged;NEWS_LAST_SUCCESS=Date.now();ls('global_news_last_success',String(NEWS_LAST_SUCCESS));ls('global_news',JSON.stringify(NEWS));$('newsStatus').textContent='Updated '+newsTime(NEWS_LAST_SUCCESS)+' · '+raw.length+' reports · '+NEWS.length+' grouped events · '+results.filter(x=>x.length).length+'/'+NEWS_FEEDS.length+' feeds responding.';drawNews();const fresh=NEWS.filter(a=>!NEWS_SEEN.includes(a.url)),flagged=fresh.filter(a=>a.signal!=='neutral'&&a.sourceCount>=2);if(flagged.length&&'Notification'in window&&Notification.permission==='granted')flagged.slice(0,3).forEach(a=>{try{new Notification('Cross-source market '+(a.signal==='risk'?'risk':'tailwind'),{body:a.title+' · '+a.sourceCount+' publishers'})}catch(e){}});NEWS_SEEN=[...NEWS_SEEN,...NEWS.map(a=>a.url)].slice(-500);ls('global_news_seen',JSON.stringify(NEWS_SEEN))}catch(e){$('newsStatus').textContent='News collection issue: '+e.message+(NEWS.length?' · Showing saved headlines.':'');if(NEWS.length)drawNews();else $('newsList').innerHTML='<div class="news-empty">News temporarily unavailable. Other stock tools remain available.</div>'}finally{NEWS_BUSY=false;$('newsScan').disabled=false}}
 $('newsScan').addEventListener('click',()=>collectGlobalNews(true));$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Cross-source browser alerts enabled. Keep the app open for alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length){drawNews();const age=NEWS_LAST_SUCCESS?Math.max(0,Math.floor((Date.now()-NEWS_LAST_SUCCESS)/60000)):null;$('newsStatus').textContent=age===null?'Showing saved headlines. Last collection time unavailable.':'Showing '+NEWS.length+' cached events · last successful collection '+age+' minute(s) ago.'}
 setInterval(()=>{if(S.u==='news'&&!document.hidden&&!NEWS_BUSY&&Date.now()-NEWS_LAST_SUCCESS>=15*60*1000)collectGlobalNews(false)},5*60*1000);
