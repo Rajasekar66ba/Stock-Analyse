@@ -100,7 +100,9 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 </section>
 <div id="sh"><div class="sheet" id="shc"></div></div>
 <div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
-<label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea><button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
+<label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea>
+<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:7px 0">Checking this device's notification token…</p><div class="two"><button class="go" id="copyFcmToken" type="button">Copy FCM token</button><button class="sec" id="refreshFcmToken" type="button">Refresh token</button></div><p class="note" style="margin:7px 0 0">Keep the FCM token private. Copy it only into your own PowerShell test.</p></div>
+<button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
 <div id="ad"><div class="sheet"><b style="font-size:18px">Add a stock I bought</b>
 <label for="am">Market</label><select class="in" id="am"><option value="in">India (NSE)</option><option value="us">US (NASDAQ / NYSE)</option></select><label for="as">Symbol</label><input class="in" id="as" placeholder="e.g. TATAMOTORS or AAPL" autocapitalize="characters" autocomplete="off">
 <div class="two"><div><label for="aq">Quantity</label><input class="in" id="aq" type="number" inputmode="decimal" min="1"></div><div><label for="ab">Buy price (₹)</label><input class="in" id="ab" type="number" inputmode="decimal" step="0.01"></div></div>
@@ -120,6 +122,7 @@ async function setupStockPush(){
    if(!token||!token.value)return;
    localStorage.setItem('stock_fcm_token',token.value);
    localStorage.setItem('stock_fcm_registered_at',String(Date.now()));
+   updatePushTokenStatus();
    // Register this installation with the trusted Cloudflare Worker.
    // The Worker stores only a hash-keyed device token in the DEVICE_TOKENS KV namespace.
    try{
@@ -153,6 +156,35 @@ async function setupStockPush(){
   if(permission.receive!=='granted')permission=await Push.requestPermissions();
   if(permission.receive==='granted')await Push.register();
  }catch(e){console.warn('Push notifications unavailable',e);}
+}
+function updatePushTokenStatus(){
+ const el=$('pushTokenStatus');if(!el)return;
+ const token=localStorage.getItem('stock_fcm_token');
+ const registered=localStorage.getItem('stock_fcm_server_registered_at');
+ const error=localStorage.getItem('stock_fcm_server_registration_error');
+ if(token){
+  const when=registered?new Date(Number(registered)).toLocaleString():'not yet confirmed by server';
+  el.textContent='FCM token found on this device · server registration: '+when+(error?' · last error: '+error:'');
+ }else el.textContent='No FCM token saved yet. Tap Refresh token and allow notifications when Android asks.';
+}
+async function copyStockFcmToken(){
+ const token=localStorage.getItem('stock_fcm_token');
+ if(!token){$('pushTokenStatus').textContent='No token yet. Tap Refresh token, allow notifications, then try again.';return;}
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(token);
+  else{const area=document.createElement('textarea');area.value=token;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard copy was blocked');}
+  $('pushTokenStatus').textContent='FCM token copied. Paste it into your own PowerShell prompt; do not share it.';
+ }catch(e){$('pushTokenStatus').textContent='Could not copy automatically. Please retry inside the app.';}
+}
+async function refreshStockFcmToken(){
+ try{
+  const cap=window.Capacitor,Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications;
+  if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform())){$('pushTokenStatus').textContent='Push token refresh is available in the installed Android app, not the website.';return;}
+  let permission=await Push.checkPermissions();
+  if(permission.receive!=='granted')permission=await Push.requestPermissions();
+  if(permission.receive!=='granted'){$('pushTokenStatus').textContent='Notification permission was not granted. Enable notifications for Stock Analyse in Android Settings.';return;}
+  $('pushTokenStatus').textContent='Requesting a fresh FCM token…';await Push.register();setTimeout(updatePushTokenStatus,1500);
+ }catch(e){$('pushTokenStatus').textContent='Token refresh failed: '+String(e&&e.message||e);}
 }
 const IDX=[['^NSEI','NIFTY 50','in'],['^BSESN','SENSEX','in'],['^NSEBANK','BANK NIFTY','in'],['^CNXIT','NIFTY IT','in'],['^GSPC','S&P 500','us'],['^IXIC','NASDAQ','us'],['^DJI','DOW','us']];
 const DEFUS='AAPL,MSFT,GOOGL,AMZN,NVDA,META,TSLA,BRK-B,JPM,V,UNH,XOM,JNJ,WMT,PG,MA,HD,AVGO,COST,NFLX,AMD,ADBE,CRM,KO,PEP,DIS,INTC,BA,PYPL,UBER';
@@ -337,7 +369,8 @@ $('list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.s);if
 $('chips').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;S.lim=50;draw()}};
 $('q').oninput=e=>{S.q=e.target.value.trim().toUpperCase();S.lim=50;draw();clearTimeout(kt);kt=setTimeout(poll,600)};
 $('sh').onclick=e=>{if(e.target.id==='sh')$('sh').classList.remove('on')};
-$('go').onclick=scan;$('gear').onclick=()=>$('set').classList.add('on');
+$('go').onclick=scan;$('gear').onclick=()=>{$('set').classList.add('on');updatePushTokenStatus();};
+$('copyFcmToken').onclick=copyStockFcmToken;$('refreshFcmToken').onclick=refreshStockFcmToken;
 $('tgs').innerHTML=[10,15,20,25].map(t=>`<button class="chip ${S.tg===t?'on':''}" data-t="${t}">${t}%</button>`).join('');
 $('tgs').onclick=e=>{if(e.target.dataset.t){S.tg=+e.target.dataset.t;ls('tg',S.tg);[...$('tgs').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===S.tg));draw()}};
 $('ok').onclick=()=>{ls('wl',parse('wl').join(','));ls('wlu',parse('wlu').join(','));$('set').classList.remove('on');draw();poll()};

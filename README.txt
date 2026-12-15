@@ -64,10 +64,11 @@ TRADING ASSISTANT SEPARATION
 
 
 FIREBASE CLOUD MESSAGING CLIENT SETUP
-- google-services.json is expected at the repository root and is copied to android/app during CI.
+- CI accepts google-services.json at the repository root or at android/app/google-services.json. The current repository layout already contains it under android/app/.
 - @capacitor/push-notifications is installed and Android registers for FCM after notification permission is granted.
 - After FCM registration, the app POSTs { token } to https://stock-analyse-push.rajasekar66ba.workers.dev/register. The Worker should respond with JSON { ok: true, registered: true } and allow the app origin via CORS.
 - The app records server registration success/failure locally and attempts registration again whenever Android issues a new FCM registration token.
+- In the app Settings (gear icon), use Refresh token and Copy FCM token to retrieve this device’s current token for a private test. Never share the token.
 - FCM tokens are stored locally on the device. Do not publish tokens or send them to an untrusted endpoint.
 - IMPORTANT: This ZIP includes the Android push-registration client only. It does NOT yet include a deployed, trusted market-monitoring backend. Therefore it cannot independently generate BUY/SELL alerts while the app is closed. A server-side service must fetch/validate market data, apply Tony/Steve rules, enforce market hours and stale-data guards, and send FCM messages using Firebase Admin credentials. Never place service-account credentials in the app or repository.
 - Android 13+ requires notification permission. Users must allow notifications and disable restrictive battery/background limits where applicable. Delivery is subject to Android/OEM and network policies.
