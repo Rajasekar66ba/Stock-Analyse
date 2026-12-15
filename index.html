@@ -116,8 +116,27 @@ async function setupStockPush(){
   const cap=window.Capacitor;
   const Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications;
   if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform()))return;
-  Push.addListener('registration',token=>{
-   if(token&&token.value){localStorage.setItem('stock_fcm_token',token.value);localStorage.setItem('stock_fcm_registered_at',String(Date.now()));}
+  Push.addListener('registration',async token=>{
+   if(!token||!token.value)return;
+   localStorage.setItem('stock_fcm_token',token.value);
+   localStorage.setItem('stock_fcm_registered_at',String(Date.now()));
+   // Register this installation with the trusted Cloudflare Worker.
+   // The Worker stores only a hash-keyed device token in the DEVICE_TOKENS KV namespace.
+   try{
+    const response=await fetch('https://stock-analyse-push.rajasekar66ba.workers.dev/register',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({token:token.value})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw Error(result.error||('HTTP '+response.status));
+    localStorage.setItem('stock_fcm_server_registered_at',String(Date.now()));
+    localStorage.removeItem('stock_fcm_server_registration_error');
+    console.info('Stock Analyse push device registered with notification service.');
+   }catch(error){
+    localStorage.setItem('stock_fcm_server_registration_error',String(error&&error.message||error));
+    console.warn('Push token saved locally but server registration failed; it will retry next time the app registers.',error);
+   }
   });
   Push.addListener('registrationError',err=>{console.warn('FCM registration failed',err);});
   Push.addListener('pushNotificationReceived',notification=>{
