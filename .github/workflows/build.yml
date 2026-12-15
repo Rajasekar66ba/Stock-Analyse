@@ -46,10 +46,24 @@ jobs:
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund --prefer-offline
 
-      - name: Add Android platform if missing
+      - name: Ensure Android platform is complete
         run: |
-          if [ ! -d android ]; then
+          set -euo pipefail
+          # A partial android/ folder may exist only because google-services.json
+          # was uploaded there. Capacitor needs to generate the complete native project.
+          if [ ! -f android/gradlew ] || { [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; }; then
+            echo "Android platform is missing or incomplete; regenerating it with Capacitor."
+            mkdir -p "$RUNNER_TEMP/stock-analyse-firebase"
+            if [ -s android/app/google-services.json ]; then
+              cp android/app/google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
+            elif [ -s google-services.json ]; then
+              cp google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
+            fi
+            rm -rf android
             npx cap add android
+            if [ -s "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" ]; then
+              cp "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" android/app/google-services.json
+            fi
           fi
 
       - name: Sync Capacitor
@@ -58,13 +72,8 @@ jobs:
       - name: Configure Firebase Cloud Messaging
         run: |
           set -euo pipefail
-          if [ -s google-services.json ]; then
-            cp google-services.json android/app/google-services.json
-          elif [ -s android/app/google-services.json ]; then
-            echo "Using android/app/google-services.json already present in the repository."
-          else
-            echo "::error::google-services.json is missing from repository root and android/app/"; exit 1
-          fi
+          test -s google-services.json || { echo "::error::google-services.json is missing from repository root"; exit 1; }
+          cp google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
           import re, sys
