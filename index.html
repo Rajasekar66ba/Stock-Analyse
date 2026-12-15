@@ -109,6 +109,32 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <div class="err" id="aerr"></div><button class="go" id="adok">Add to portfolio</button><button class="sec" id="adcl">Cancel</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
+/* Firebase Cloud Messaging client: registers this Android installation for push.
+   A trusted server must still evaluate signals and send FCM messages. */
+async function setupStockPush(){
+ try{
+  const cap=window.Capacitor;
+  const Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications;
+  if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform()))return;
+  Push.addListener('registration',token=>{
+   if(token&&token.value){localStorage.setItem('stock_fcm_token',token.value);localStorage.setItem('stock_fcm_registered_at',String(Date.now()));}
+  });
+  Push.addListener('registrationError',err=>{console.warn('FCM registration failed',err);});
+  Push.addListener('pushNotificationReceived',notification=>{
+   const title=notification&&notification.title||'Stock Analyse alert';
+   const body=notification&&notification.body||'A trading alert is available.';
+   try{NOTE.unshift(title+': '+body);NOTE=NOTE.slice(0,6);ls('nt',JSON.stringify(NOTE));}catch(e){}
+   try{if(navigator.vibrate)navigator.vibrate([180,80,180]);}catch(e){}
+  });
+  Push.addListener('pushNotificationActionPerformed',action=>{
+   const data=action&&action.notification&&action.notification.data||{};
+   if(data.symbol){try{if(S.u==='ts'||S.u==='steve'){$('tss').value=String(data.symbol).replace(/[^A-Z0-9&.-]/gi,'').toUpperCase();}}catch(e){}}
+  });
+  let permission=await Push.checkPermissions();
+  if(permission.receive!=='granted')permission=await Push.requestPermissions();
+  if(permission.receive==='granted')await Push.register();
+ }catch(e){console.warn('Push notifications unavailable',e);}
+}
 const IDX=[['^NSEI','NIFTY 50','in'],['^BSESN','SENSEX','in'],['^NSEBANK','BANK NIFTY','in'],['^CNXIT','NIFTY IT','in'],['^GSPC','S&P 500','us'],['^IXIC','NASDAQ','us'],['^DJI','DOW','us']];
 const DEFUS='AAPL,MSFT,GOOGL,AMZN,NVDA,META,TSLA,BRK-B,JPM,V,UNH,XOM,JNJ,WMT,PG,MA,HD,AVGO,COST,NFLX,AMD,ADBE,CRM,KO,PEP,DIS,INTC,BA,PYPL,UBER';
 const DEF='RELIANCE,TCS,HDFCBANK,INFY,ICICIBANK,HINDUNILVR,ITC,SBIN,BHARTIARTL,LT,KOTAKBANK,AXISBANK,ASIANPAINT,MARUTI,SUNPHARMA,TITAN,ULTRACEMCO,NESTLEIND,BAJFINANCE,WIPRO,HCLTECH,POWERGRID,NTPC,ONGC,COALINDIA,ADANIPORTS,DRREDDY,CIPLA,EICHERMOT,TECHM';
@@ -702,5 +728,5 @@ async function collectGlobalNews(force=false){if(NEWS_BUSY)return;const now=Date
 $('newsScan').addEventListener('click',()=>collectGlobalNews(true));$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Cross-source browser alerts enabled. Keep the app open for alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length){drawNews();const age=NEWS_LAST_SUCCESS?Math.max(0,Math.floor((Date.now()-NEWS_LAST_SUCCESS)/60000)):null;$('newsStatus').textContent=age===null?'Showing saved headlines. Last collection time unavailable.':'Showing '+NEWS.length+' cached events · last successful collection '+age+' minute(s) ago.'}
 setInterval(()=>{if(S.u==='news'&&!document.hidden&&!NEWS_BUSY&&Date.now()-NEWS_LAST_SUCCESS>=15*60*1000)collectGlobalNews(false)},5*60*1000);
 
-drawAll();tick();pkLoop();
+drawAll();tick();pkLoop();setupStockPush();
 </script></body></html>

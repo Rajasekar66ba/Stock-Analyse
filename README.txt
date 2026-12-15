@@ -61,3 +61,12 @@ TRADING ASSISTANT SEPARATION
 - Steve tab: independent NSE EQ delivery-only scanner using daily candles and a separate Top 25 cache/results store.
 - Steve's scan is long-only and does not share the Tony Top 25 result list.
 - Both assistants provide research/paper simulation signals only; no broker orders are sent.
+
+
+FIREBASE CLOUD MESSAGING CLIENT SETUP
+- google-services.json is expected at the repository root and is copied to android/app during CI.
+- @capacitor/push-notifications is installed and Android registers for FCM after notification permission is granted.
+- FCM tokens are stored locally on the device. Do not publish tokens or send them to an untrusted endpoint.
+- IMPORTANT: This ZIP includes the Android push-registration client only. It does NOT yet include a deployed, trusted market-monitoring backend. Therefore it cannot independently generate BUY/SELL alerts while the app is closed. A server-side service must fetch/validate market data, apply Tony/Steve rules, enforce market hours and stale-data guards, and send FCM messages using Firebase Admin credentials. Never place service-account credentials in the app or repository.
+- Android 13+ requires notification permission. Users must allow notifications and disable restrictive battery/background limits where applicable. Delivery is subject to Android/OEM and network policies.
+- A push message is an alert to review, not an instruction or guaranteed profitable trade.
