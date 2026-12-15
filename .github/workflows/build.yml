@@ -54,6 +54,32 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
+
+      - name: Configure Firebase Cloud Messaging
+        run: |
+          set -euo pipefail
+          test -s google-services.json || { echo "::error::google-services.json is missing from repository root"; exit 1; }
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+          root = Path("android/build.gradle")
+          app = Path("android/app/build.gradle")
+          if not root.is_file() or not app.is_file():
+              sys.exit("Expected Capacitor Android Groovy Gradle files were not generated.")
+          r = root.read_text(encoding="utf-8")
+          plugin = "classpath 'com.google.gms:google-services:4.4.2'"
+          if plugin not in r:
+              m = re.search(r'(?s)(dependencies\s*\{)', r)
+              if not m: sys.exit("Could not find root Gradle dependencies block for Google Services plugin.")
+              r = r[:m.end()] + "\n        " + plugin + r[m.end():]
+          root.write_text(r, encoding="utf-8")
+          a = app.read_text(encoding="utf-8")
+          apply = "apply plugin: 'com.google.gms.google-services'"
+          if apply not in a: a += "\n" + apply + "\n"
+          app.write_text(a, encoding="utf-8")
+          print("Firebase google-services plugin and app config installed.")
+          PY
       - name: Enable Android hardware back navigation
         run: |
           python3 - <<'PY'
