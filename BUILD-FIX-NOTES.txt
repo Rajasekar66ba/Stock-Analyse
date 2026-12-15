@@ -1,0 +1,18 @@
+Stock Analyse GitHub Actions build fix
+
+Root cause:
+The repository had an android/ directory containing only android/app/google-services.json.
+The workflow treated any android/ directory as a complete Capacitor platform and skipped
+'npx cap add android'. Gradle files and gradlew were therefore never generated.
+
+Fix:
+The workflow now checks for android/gradlew and an app Gradle file. If the Android
+platform is incomplete, it temporarily preserves google-services.json, regenerates
+the native Android project with 'npx cap add android', then restores the Firebase config.
+It then runs 'npx cap sync android' and continues the existing Firebase and signing steps.
+
+Important:
+- Keep the Firebase service account JSON in Cloudflare Worker Secrets only.
+- Keep the Android signing keystore/passwords in GitHub Actions repository secrets.
+- Do not uninstall the currently installed APK until a new signed APK has built
+  successfully and its signing certificate has been verified.
