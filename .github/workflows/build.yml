@@ -74,11 +74,21 @@ jobs:
           method = r'''
               @Override
               public void onBackPressed() {
-                  if (bridge != null && bridge.getWebView() != null && bridge.getWebView().canGoBack()) {
-                      bridge.getWebView().goBack();
-                  } else {
+                  if (bridge == null || bridge.getWebView() == null) {
                       super.onBackPressed();
+                      return;
                   }
+
+                  // Let the app close its in-app news reader / return to the previous tab first.
+                  // If the web app has nothing to consume, allow Android's normal back behavior.
+                  bridge.getWebView().evaluateJavascript(
+                      "(function(){try{return !!(window.__handleAppBack && window.__handleAppBack());}catch(e){return false;}})()",
+                      handled -> {
+                          if (!"true".equals(handled)) {
+                              runOnUiThread(() -> MainActivity.super.onBackPressed());
+                          }
+                      }
+                  );
               }
           '''
           text = text[:m.end()] + method + text[m.end():]
@@ -190,11 +200,29 @@ jobs:
           echo "::error::Release build failed after 3 attempts. Open the Gradle error above for the exact cause."
           exit 1
 
-      - name: Verify signed APK output
+      - name: Verify signed APK output and package identity
+        shell: bash
         run: |
+          set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          echo "Release APK created: $APK"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-verification.txt
+          grep -q "Signer #1 certificate SHA-256 digest" apksigner-verification.txt
+
+          PACKAGE="$($AAPT dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          if [ "$PACKAGE" != "com.mystocks.app" ]; then
+            echo "::error::Unexpected APK package name: ${PACKAGE:-missing}"
+            exit 1
+          fi
+
+          echo "Verified signed release APK: $APK"
+          echo "Package identity: $PACKAGE"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
