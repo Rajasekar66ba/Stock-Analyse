@@ -29,6 +29,8 @@ for (const marker of [
   'data-u="pk"',
   'data-u="my"',
   'data-u="ts"',
+  'data-u="steve"',
+  'Steve · Stocks / Delivery',
   'data-u="news"',
   'data-m="in"',
   'data-m="us"',

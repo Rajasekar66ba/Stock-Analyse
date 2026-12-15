@@ -1,0 +1,205 @@
+name: Build Android Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stock-analyse-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build signed release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Validate project
+        run: node scripts/validate.mjs
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund --prefer-offline
+
+      - name: Add Android platform if missing
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Enable Android hardware back navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+          files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if not files:
+              sys.exit("MainActivity.java not found after Capacitor sync")
+          p = files[0]
+          text = p.read_text(encoding="utf-8")
+          if "window.__handleAppBack" in text:
+              print("Back navigation override already present")
+              raise SystemExit(0)
+          pattern = r"(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)"
+          m = re.search(pattern, text)
+          if not m:
+              sys.exit("Could not identify Capacitor MainActivity class")
+          method = r'''
+              @Override
+              public void onBackPressed() {
+                  if (bridge != null && bridge.getWebView() != null && bridge.getWebView().canGoBack()) {
+                      bridge.getWebView().goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          '''
+          text = text[:m.end()] + method + text[m.end():]
+          p.write_text(text, encoding="utf-8")
+          print("Installed Android WebView back-stack handling in", p)
+          PY
+
+      - name: Configure permanent release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/stock-analyse-release.jks
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          for secret_name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::error::Missing repository secret: ${secret_name}"
+              exit 1
+            fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re, sys
+
+          gradle_file = Path("android/app/build.gradle")
+          if not gradle_file.is_file():
+              sys.exit("ERROR: android/app/build.gradle was not generated.")
+          text = gradle_file.read_text(encoding="utf-8")
+
+          if not re.search(r'(?m)^\s*applicationId\s+["\']com\.mystocks\.app["\']', text):
+              sys.exit("ERROR: Expected applicationId com.mystocks.app not found; refusing to change app identity.")
+
+          android_match = re.search(r'(?m)^android\s*\{', text)
+          if not android_match:
+              sys.exit("ERROR: Could not find android { } block.")
+
+          if "signingConfigs" not in text:
+              signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+              text = text[:android_match.end()] + signing_block + text[android_match.end():]
+
+          build_types = re.search(r'(?m)^\s*buildTypes\s*\{', text)
+          if not build_types:
+              sys.exit("ERROR: Could not find buildTypes { } block.")
+          release = re.search(r'(?m)^\s*release\s*\{', text[build_types.end():])
+          if not release:
+              sys.exit("ERROR: Could not find release build type.")
+          release_start = build_types.end() + release.end()
+          if not re.search(r'(?m)^\s*signingConfig\s+signingConfigs\.release\b', text[release_start:]):
+              text = text[:release_start] + "\n            signingConfig signingConfigs.release" + text[release_start:]
+
+          version_code = os.environ.get("VERSION_CODE", "").strip()
+          if not version_code.isdigit() or int(version_code) < 1:
+              sys.exit("ERROR: Invalid GitHub run number for versionCode.")
+
+          default_config = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', text)
+          if not default_config:
+              sys.exit("ERROR: Could not find defaultConfig block.")
+          block = default_config.group(1)
+          if not re.search(r'(?m)^\s*versionCode\s+\d+\s*$', block):
+              sys.exit("ERROR: No numeric versionCode found in defaultConfig.")
+          block = re.sub(r'(?m)^(\s*)versionCode\s+\d+\s*$', rf'\g<1>versionCode {version_code}', block, count=1)
+          text = text[:default_config.start(1)] + block + text[default_config.end(1):]
+          text = re.sub(r'(?m)^(\s*)versionName\s+["\'][^"\']*["\']\s*$', rf'\g<1>versionName "1.{version_code}"', text, count=1)
+
+          gradle_file.write_text(text, encoding="utf-8")
+          print(f"Release signing configured; versionCode={version_code}; app ID unchanged.")
+          PY
+
+      - name: Build signed release APK (retry transient repository errors)
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/stock-analyse-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd android
+          chmod +x gradlew
+
+          for attempt in 1 2 3; do
+            echo "Gradle release build attempt ${attempt}/3"
+            if ./gradlew --no-daemon --stacktrace assembleRelease; then
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed. Waiting 60 seconds before retrying transient dependency downloads..."
+              sleep 60
+            fi
+          done
+
+          echo "::error::Release build failed after 3 attempts. Open the Gradle error above for the exact cause."
+          exit 1
+
+      - name: Verify signed APK output
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          echo "Release APK created: $APK"
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-analyse-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90

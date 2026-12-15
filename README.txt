@@ -52,3 +52,10 @@ News labels are headline-level triage only. Cross-source corroboration improves
 confidence that a report is being covered; it does not prove causality or
 predict price direction. Verify publisher reports, official filings and live
 market data before making any trade. No news-only BUY/SELL execution.
+
+
+TRADING ASSISTANT SEPARATION
+- Tony tab: Intraday (5m/15m/30m) and Swing (daily) scans only.
+- Steve tab: independent NSE EQ delivery-only scanner using daily candles and a separate Top 25 cache/results store.
+- Steve's scan is long-only and does not share the Tony Top 25 result list.
+- Both assistants provide research/paper simulation signals only; no broker orders are sent.

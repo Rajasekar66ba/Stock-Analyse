@@ -84,11 +84,20 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
  <div id="newsList"></div><p class="note">Feeds: GDELT, Google News RSS, BBC Business, CNBC World and Yahoo Finance RSS where reachable. Sources may fail independently; publisher links and timestamps are retained. Verify original reports and market relevance before acting.</p>
 </section></main>
 <button class="fab" id="addb">+ I bought</button>
-<nav class="seg"><button data-u="pf"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>Portfolio</button><button data-u="pk"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Picks</button><button data-u="my"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Watchlist</button><button data-u="all"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>All</button><button data-u="ts"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Tony</button><button data-u="news"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg>World</button></nav>
+<nav class="seg"><button data-u="pf"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>Portfolio</button><button data-u="pk"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Picks</button><button data-u="my"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Watchlist</button><button data-u="all"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>All</button><button data-u="ts"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Tony</button><button data-u="steve"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg>Steve</button><button data-u="news"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5"/></svg>World</button></nav>
 <section id="tsv" class="hide" style="max-width:640px;margin:-4px auto 0;padding:0 14px"><div class="panel" id="tsacct"></div>
-<div class="panel"><b style="font-size:17px">Tony Stark · Auto Market Scanner</b><p class="note" style="padding:4px 0">Scans all eligible NSE EQ-series shares, filters by liquidity and daily trend, then confirms the strongest 100 intraday setups and ranks the Top 25. Research signals only; no real orders are sent.</p><div class="chips" id="tsm"></div><button class="go" id="tsTopScan" style="margin-top:8px">Scan Top 25 NSE stocks</button><div class="note" id="tsTopStatus">Tap Scan full NSE → Top 25. Full-market screening may take several minutes; keep the app open. Daily screening cache helps resume faster.</div><div id="tsTopResults"></div><details style="margin-top:10px"><summary><b>Analyse one stock manually (optional)</b></summary><div class="two" style="margin-top:8px"><input class="in" id="tss" placeholder="NSE symbol, e.g. RELIANCE" autocapitalize="characters" autocomplete="off"><button class="sec" id="tsgo">Analyse</button></div></details></div>
+<div class="panel"><b style="font-size:17px">Tony Stark · Auto Market Scanner</b><p class="note" style="padding:4px 0">Tony scans NSE EQ shares separately for intraday and swing setups. Delivery stocks are handled by Steve in a separate tab. Research signals only; no real orders are sent.</p><div class="chips" id="tsm"></div><button class="go" id="tsTopScan" style="margin-top:8px">Scan Top 25 NSE stocks</button><div class="note" id="tsTopStatus">Tap Scan full NSE → Top 25. Full-market screening may take several minutes; keep the app open. Daily screening cache helps resume faster.</div><div id="tsTopResults"></div><details style="margin-top:10px"><summary><b>Analyse one stock manually (optional)</b></summary><div class="two" style="margin-top:8px"><input class="in" id="tss" placeholder="NSE symbol, e.g. RELIANCE" autocapitalize="characters" autocomplete="off"><button class="sec" id="tsgo">Analyse</button></div></details></div>
 <div id="tsrep"></div><div id="tspos"></div><div id="tsperf" style="margin-top:12px"></div><div id="tslog"></div>
 <p class="note">Tony scans the NSE EQ-series universe, applies liquidity and daily trend filters, then intraday-confirms up to 100 candidates and ranks the Top 25 available setups. Research and paper simulation only; signals can fail, prices can gap, and feeds can be delayed. No real orders are sent.</p></section>
+<section id="stevev" class="hide" style="max-width:640px;margin:-4px auto 0;padding:0 14px">
+ <div class="panel"><b style="font-size:19px">Steve · Stocks / Delivery</b>
+ <p class="note" style="padding:4px 0">Independent NSE EQ delivery-stock scanner. Daily candles only; long-only delivery analysis. This list is separate from Tony's intraday and swing scans.</p>
+ <button class="go" id="steveScan">Scan NSE Delivery Top 25</button>
+ <div class="note" id="steveStatus">Tap scan to screen the NSE EQ universe for liquid delivery candidates.</div>
+ <div id="steveResults"></div><div id="steveReport"></div>
+ <p class="note">Steve uses daily price/volume history as a delivery research screen. It does not verify investor holding periods, broker delivery availability, fundamentals, corporate actions or live execution prices. Research only; no orders are sent.</p>
+ </div>
+</section>
 <div id="sh"><div class="sheet" id="shc"></div></div>
 <div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
 <label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea><button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
@@ -107,7 +116,7 @@ const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorag
 const J=(k,d)=>{try{return JSON.parse(ls(k)||'')||d}catch(e){return d}};
 const H={'User-Agent':'Mozilla/5.0'};
 const S={m:ls('m')==='us'?'us':'in',u:ls('u')||'pk',tg:+ls('tg')||15,f:'all',q:'',lim:50};
-if(!['pf','my','all','ts','pk','news'].includes(S.u))S.u='pk';
+if(!['pf','my','all','ts','steve','pk','news'].includes(S.u))S.u='pk';
 let MX=J('mx',{}),HOLD=J('hold',[]),Q=J('qt',{}),TX=J('tx',{}),AL=J('al',{}),NOTE=J('nt',[]),REAL=J('real',{}),NM=J('nm',{}),ER=J('er',{}),Q_AT=+ls('qat')||0;
 let VIS=[],kt,busy=false,stop=false,FD={},polling=false,tickN=0;
 $('wl').value=ls('wl')||DEF;$('wlu').value=ls('wlu')||DEFUS;if(typeof REAL!=='object')REAL={'₹':+REAL||0};
@@ -339,9 +348,9 @@ window.__handleAppBack=function(){
  return false;
 };
 
-function drawAll(){drawIx();document.querySelectorAll('#mk .chip').forEach(b=>b.classList.toggle('on',b.dataset.m===S.m));document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.u));$('pfv').classList.toggle('hide',S.u!=='pf');$('wlv').classList.toggle('hide',S.u==='pf'||S.u==='ts'||S.u==='pk'||S.u==='news');$('pkv').classList.toggle('hide',S.u!=='pk');$('tsv').classList.toggle('hide',S.u!=='ts');$('newsv').classList.toggle('hide',S.u!=='news');$('addb').classList.toggle('hide',S.u!=='pf');drawPF();if(S.u==='my'||S.u==='all')draw();if(S.u==='ts')drawTS();if(S.u==='pk')drawPK();liveStatus()}
+function drawAll(){drawIx();document.querySelectorAll('#mk .chip').forEach(b=>b.classList.toggle('on',b.dataset.m===S.m));document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.u===S.u));$('pfv').classList.toggle('hide',S.u!=='pf');$('wlv').classList.toggle('hide',S.u==='pf'||S.u==='ts'||S.u==='steve'||S.u==='pk'||S.u==='news');$('pkv').classList.toggle('hide',S.u!=='pk');$('tsv').classList.toggle('hide',S.u!=='ts');$('stevev').classList.toggle('hide',S.u!=='steve');$('newsv').classList.toggle('hide',S.u!=='news');$('addb').classList.toggle('hide',S.u!=='pf');drawPF();if(S.u==='my'||S.u==='all')draw();if(S.u==='ts')drawTS();if(S.u==='steve')drawSteve();if(S.u==='pk')drawPK();liveStatus()}
 /* ===== Tony Stark: research + paper trading. Simulation only, no real orders. ===== */
-const TS={m:ls('tony_mode')||'5m'};let RPT=null,TSBUSY=false;
+const TS={m:['swing','5m','15m','30m'].includes(ls('tony_mode'))?ls('tony_mode'):'5m'};let RPT=null,TSBUSY=false;
 const PA=Object.assign({bal0:10000,bal:10000,risk:.5,maxPos:2,dayStop:1,cost:.1,slip:.05,pend:[],pos:[],trades:[],log:[],seq:1},J('pa',{})); if(!(PA.bal0>0)&&!PA.trades.length&&!PA.pos.length&&!PA.pend.length){PA.bal0=10000;PA.bal=10000;savePA();}
 const savePA=()=>ls('pa',JSON.stringify(PA));
 const plog=m=>{PA.log.unshift({t:Date.now(),m});PA.log.length=Math.min(PA.log.length,200)};
@@ -489,7 +498,7 @@ function drawTS(){
  const A=$('tsacct');
  if(!PA.bal0){A.innerHTML='<b style="font-size:17px">Start your paper account</b><p class="note">Tony Stark is research and simulation only. No real orders are ever sent. Default practice capital is ₹10,000. You can change it before starting; this is paper money only.</p><label for="pb">Paper balance (₹)</label><input class="in" id="pb" type="number" inputmode="decimal" value="10000" placeholder="e.g. 10000"><button class="go" id="pbok" style="margin-top:10px">Start paper account</button>'}
  else{const dp=dayPnl();A.innerHTML='<b style="font-size:17px">Tony paper account · ₹10,000 plan</b><p class="note">Intraday + Swing + Stocks/Delivery enabled · Stocks mode is long-only · Risk per trade capped at 0.5% (₹50 at ₹10,000) · Daily stop 1% (₹100) · Maximum 2 open/pending positions. Simulation only; no broker orders.</p><div class="grid"><div><small>Paper balance</small><b>'+rc(PA.bal,'₹')+'</b></div><div><small>Today (realised)</small><b class="'+(dp>=0?'up':'dn')+'">'+sg2(dp)+'</b></div><div><small>Open / pending</small><b>'+PA.pos.length+' / '+PA.pend.length+' of '+PA.maxPos+'</b></div><div><small>Daily loss stop</small><b>'+(dayStopHit()?'HIT: stop for today':'-₹'+f2(PA.bal0*PA.dayStop/100))+'</b></div></div><details><summary><b>Risk settings</b></summary><div class="two"><div><label for="sr">Risk per trade % (default 0.5; max 1)</label><input class="in" id="sr" type="number" step="0.1" value="'+PA.risk+'"></div><div><label for="sm">Max positions</label><input class="in" id="sm" type="number" value="'+PA.maxPos+'"></div><div><label for="sd">Daily loss stop % (default 1)</label><input class="in" id="sd" type="number" step="0.1" value="'+PA.dayStop+'"></div><div><label for="sc">Cost per side %</label><input class="in" id="sc" type="number" step="0.01" value="'+PA.cost+'"></div><div><label for="ss">Slippage per fill %</label><input class="in" id="ss" type="number" step="0.01" value="'+PA.slip+'"></div></div><button class="sec" id="srsave">Save settings</button><button class="sec" id="srreset">Reset paper account</button></details>'}
- $('tsm').innerHTML=[['swing','Swing (daily)'],['stocks','Stocks / Delivery'],['5m','Intraday 5m'],['15m','Intraday 15m'],['30m','Intraday 30m']].map(x=>'<button class="chip '+(TS.m===x[0]?'on':'')+'" data-m="'+x[0]+'">'+x[1]+'</button>').join('');
+ $('tsm').innerHTML=[['swing','Swing (daily)'],['5m','Intraday 5m'],['15m','Intraday 15m'],['30m','Intraday 30m']].map(x=>'<button class="chip '+(TS.m===x[0]?'on':'')+'" data-m="'+x[0]+'">'+x[1]+'</button>').join('');
  $('tsrep').innerHTML=TSBUSY?'<div class="empty">Analysing candles…</div>':repHtml(RPT);
  const px=PA.pend.map(o=>{const q=Q[o.s];return'<div class="row sg-hold" style="cursor:default"><div class="grow"><span class="sym">'+esc(o.s)+'</span><span class="px">'+o.side+' · '+o.mode+' · waiting</span><div class="sub">Trigger '+f2(o.trig)+' · stop '+f2(o.stop)+' · T2 '+f2(o.t2)+' · qty '+o.qty+(q?' · now '+f2(q.p):'')+'</div></div><button class="pill hold" data-cancel="'+o.id+'" style="transform:none">Cancel</button></div>'}).concat(PA.pos.map(p=>{const q=Q[p.s],L=p.side==='long',u=q?(L?q.p-p.entry:p.entry-q.p)*p.qty:0;return'<div class="row sg-'+(u>=0?'add':'sell')+'" style="cursor:default"><div class="grow"><span class="sym">'+esc(p.s)+'</span><span class="px">'+p.side+' · '+p.mode+' · open</span><div class="sub">Entry '+f2(p.entry)+' · stop '+f2(p.stop)+(p.be?' (break-even)':'')+' · T2 '+f2(p.t2)+' · qty '+p.qty+'</div><div class="sub">Unrealised <b class="'+(u>=0?'up':'dn')+'">'+sg2(u)+'</b> before costs'+(q?' · now '+f2(q.p):'')+'</div></div><button class="pill hold" data-close="'+p.id+'" style="transform:none">Close</button></div>'}));
  $('tspos').innerHTML=px.length?'<b style="font-size:16px">Simulated orders and positions</b><div style="margin-top:8px">'+px.join('')+'</div><p class="note">Exits are checked against polled prices, so a spike between two checks is not seen. If the app was closed, fills may differ. Stops are checked before targets (conservative).</p>':'';
@@ -584,6 +593,45 @@ async function scanTonyTop25(){
 $('tsTopScan').onclick=()=>{if(TONY_SCAN_BUSY){TONY_FULL_STOP=true;$('tsTopStatus').textContent='Stopping after current requests…';return}scanTonyTop25()};
 $('tsTopResults').onclick=e=>{const b=e.target.closest('[data-ts-top]');if(!b)return;const x=TONY_SCAN_RESULTS.find(z=>z.s===b.dataset.tsTop);if(!x)return;RPT=x.R;$('tss').value=x.s;drawTS();$('tsrep').scrollIntoView({behavior:'smooth',block:'start'});};
 
+/* ===== Steve: independent NSE delivery-only scanner ===== */
+let STEVE_BUSY=false,STEVE_STOP=false,STEVE_RESULTS=J('steve_top25',[]);
+function drawSteve(){
+ const host=$('steveResults');if(!host)return;
+ if(!STEVE_RESULTS.length){host.innerHTML='';return}
+ host.innerHTML='<div class="sub" style="margin:10px 2px 6px">Steve Delivery Top '+STEVE_RESULTS.length+' · '+new Date(STEVE_RESULTS[0].at||Date.now()).toLocaleTimeString()+'</div>'+STEVE_RESULTS.map((x,i)=>{
+  const R=x.R,ok=R&&!R.bad.length&&R.cls==='BULLISH';
+  const status=R.bad&&R.bad.length?'DATA UNAVAILABLE':(R.cls==='BULLISH'?'DELIVERY WATCH':R.cls==='BEARISH'?'WEAK':'MONITOR');
+  const detail=R.bad&&R.bad.length?R.bad[0]:(R.quality||'—')+' · '+Math.max(R.nb||0,R.ns||0)+'/8 checks';
+  return '<button class="row sg-'+(ok?'buy':'hold')+'" data-steve-stock="'+esc(x.s)+'" style="text-align:left;width:100%"><div class="grow"><span class="sym">#'+(i+1)+' '+esc(x.s)+'</span><div class="sub">'+esc(detail)+'</div><div class="sub">Daily close ₹'+f2(R.px||0)+'</div></div><span class="pill '+(ok?'buy':'hold')+'">'+status+'</span></button>'
+ }).join('')+'<p class="note">Delivery list is independently ranked using daily price and volume history. A bullish technical setup is not a guaranteed buy recommendation; check valuation, results, debt, corporate actions and your holding horizon.</p>';
+}
+async function scanSteve(){
+ if(STEVE_BUSY)return;
+ STEVE_BUSY=true;STEVE_STOP=false;STEVE_RESULTS=[];$('steveScan').textContent='Stop Steve scan';$('steveStatus').textContent='Loading NSE EQ universe…';drawSteve();
+ let errors=0,done=0,analysed=0;const candidates=[];
+ try{
+  const syms=await tonyFullNseUniverse();if(!syms.length)throw Error('NSE EQ universe unavailable');
+  const cache=J('steveDailyCache',{}),now=Date.now(),pending=[];
+  for(const sym of syms){const c=cache[sym];if(c&&now-c.at<45*60*1000){if(c.v)candidates.push({s:sym,...c.v})}else pending.push(sym)}
+  $('steveStatus').textContent='NSE EQ '+syms.length+' symbols · '+pending.length+' daily histories to refresh · delivery liquidity screen.';
+  const q=pending.slice(),workers=Array.from({length:3},async()=>{while(q.length&&!STEVE_STOP){
+   const sym=q.shift();try{const h=await hist(sym,'1y'),v=tonyDailyPrefilterScore(h);if(v&&v.avgTurn>=2e7)candidates.push({s:sym,...v});cache[sym]={at:Date.now(),v:v&&v.avgTurn>=2e7?v:null}}
+   catch(e){errors++}done++;if(done%25===0){ls('steveDailyCache',JSON.stringify(cache));$('steveStatus').textContent='Steve daily scan '+done+'/'+pending.length+' · delivery candidates '+candidates.length+' · errors '+errors}await sleep(220)
+  }});
+  await Promise.all(workers);ls('steveDailyCache',JSON.stringify(cache));
+  if(STEVE_STOP){$('steveStatus').textContent='Steve scan stopped; daily cache retained.';return}
+  candidates.sort((a,b)=>b.score-a.score);const shortlist=candidates.slice(0,80),q2=shortlist.map(x=>x.s),out=[];
+  const workers2=Array.from({length:3},async()=>{while(q2.length&&!STEVE_STOP){
+   const sym=q2.shift();try{const R=await tonyReport(sym,'stocks');R.marketDaily=candidates.find(x=>x.s===sym);const score=tonyCandidateScore(R)+(R.marketDaily?Math.max(-10,Math.min(15,R.marketDaily.score*.15)):0);out.push({s:sym,R,score,at:Date.now()})}catch(e){errors++}
+   analysed++;STEVE_RESULTS=out.slice().sort((a,b)=>b.score-a.score).slice(0,25);drawSteve();$('steveStatus').textContent='Steve delivery confirmation '+analysed+'/'+shortlist.length+' · '+candidates.length+' liquid delivery candidates · errors '+errors;await sleep(280)
+  }});
+  await Promise.all(workers2);STEVE_RESULTS=out.sort((a,b)=>b.score-a.score).slice(0,25);ls('steve_top25',JSON.stringify(STEVE_RESULTS));
+  $('steveStatus').textContent='Steve scan complete · '+syms.length+' NSE EQ symbols checked · '+candidates.length+' liquid delivery candidates · '+analysed+' daily analyses · '+errors+' data errors · '+new Date().toLocaleTimeString()+'.';drawSteve();
+ }catch(e){$('steveStatus').textContent='Steve scan failed: '+String(e&&e.message||e)}
+ finally{STEVE_BUSY=false;$('steveScan').textContent='Scan NSE Delivery Top 25'}
+}
+$('steveScan').onclick=()=>{if(STEVE_BUSY){STEVE_STOP=true;$('steveStatus').textContent='Stopping Steve after current requests…'}else scanSteve()};
+$('steveResults').onclick=e=>{const b=e.target.closest('[data-steve-stock]');if(!b)return;const x=STEVE_RESULTS.find(z=>z.s===b.dataset.steveStock);if(!x)return;RPT=x.R;$('steveReport').innerHTML=repHtml(RPT);$('steveReport').scrollIntoView({behavior:'smooth',block:'start'});};
 /* ===== Picks: automatic data collection + BUY / DON'T BUY list (India, Tony engine) ===== */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const csvl=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o};
