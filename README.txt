@@ -20,7 +20,9 @@ BUILD
 
 UPDATES
 The workflow uses the same GitHub Secrets keystore for every build and sets
-versionCode from the GitHub Actions run number. Keep the keystore and its
+versionCode from the GitHub Actions run number. Before publishing the artifact,
+it verifies the APK signature with apksigner and checks that the package name
+remains com.mystocks.app. Keep the keystore and its
 passwords backed up securely. Never commit the .jks file or passwords.
 
 ONE-TIME MIGRATION
@@ -31,7 +33,7 @@ this same keystore can update it without uninstalling, provided the appId
 remains com.mystocks.app.
 
 The APK build has not been run by this ZIP preparation step; run the GitHub
-Actions workflow to verify the Android build.
+Actions workflow to verify the Android build and signed artifact.
 
 
 MULTI-SOURCE GLOBAL NEWS INTELLIGENCE

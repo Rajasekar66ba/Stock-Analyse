@@ -12,6 +12,7 @@ const fail = (message) => {
 
 if (!root.trim()) fail('Root index.html is empty.');
 if (!web.trim()) fail('www/index.html is empty.');
+if (root !== web) fail('Root index.html and www/index.html must be identical.');
 
 const match = web.match(/<script>([\s\S]*?)<\/script>/i);
 if (!match) fail('No inline application script found.');
@@ -36,6 +37,7 @@ for (const marker of [
   'data-m="us"',
   'Global Trade & Market Intelligence',
   'function tonyReport',
+  'window.__handleAppBack',
   'paper trading'
 ]) {
   if (!web.toLowerCase().includes(marker.toLowerCase())) {
