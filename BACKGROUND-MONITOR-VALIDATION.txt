@@ -1,0 +1,18 @@
+Background monitor validation (local static/unit checks)
+
+Passed:
+- Root index.html and www/index.html are byte-identical.
+- App inline JavaScript syntax check.
+- Existing app feature markers and new background sync UI markers.
+- Worker module syntax check as an ES module.
+- Worker unit tests: valid plan gate, rejection of unvalidated bearish/short plans, entry trigger transition, Target 1 transition, break-even stop transition, India market-window conversion, FCM token registration route, plan sync route, monitor-status route and clear-plans route.
+- package.json parses as JSON.
+
+Not executed here:
+- Cloudflare deployment.
+- Cloudflare Cron Trigger activation.
+- Live Yahoo quote checks from a Cloudflare data center.
+- Live FCM delivery from scheduled Worker runs.
+- Android APK build from this updated source ZIP.
+
+The app must sync at least one eligible plan, the Worker must be deployed, and the Cron Trigger must be configured before background price alerts can occur.
