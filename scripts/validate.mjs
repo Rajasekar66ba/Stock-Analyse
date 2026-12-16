@@ -37,6 +37,13 @@ for (const marker of [
   'data-m="us"',
   'Global Trade & Market Intelligence',
   'function tonyReport',
+  'function BOLL(',
+  'function FIB(',
+  'function RSIDivergence(',
+  'function PRICEVOL(',
+  'function marketSentimentSnapshot(',
+  'NSE strategy modules',
+  'No verified NSE F&O open-interest feed is configured.',
   'window.__handleAppBack',
   'paper trading'
 ]) {
