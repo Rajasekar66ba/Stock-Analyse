@@ -848,40 +848,97 @@ async function scanTonyTop25(){
 $('tsTopScan').onclick=()=>{if(TONY_SCAN_BUSY){TONY_FULL_STOP=true;$('tsTopStatus').textContent='Stopping after current requests…';return}scanTonyTop25()};
 $('tsTopResults').onclick=e=>{const b=e.target.closest('[data-ts-top]');if(!b)return;const i=TONY_SCAN_RESULTS.findIndex(z=>z.s===b.dataset.tsTop);if(i<0)return;TONY_VIEW_INDEX=i;const x=TONY_SCAN_RESULTS[i];RPT=x.R;$('tss').value=x.s;drawTS();$('tsrep').scrollIntoView({behavior:'smooth',block:'start'});};
 
-/* ===== Steve: independent NSE delivery-only scanner ===== */
-let STEVE_BUSY=false,STEVE_STOP=false,STEVE_RESULTS=J('steve_top25',[]),STEVE_VIEW_INDEX=-1;
+/* ===== Steve: independent NSE delivery-style scanner; shared All BUY-zone screen + strict validation ===== */
+let STEVE_BUSY=false,STEVE_STOP=false,STEVE_RESULTS=J('steve_top25',[]),STEVE_VIEW_INDEX=-1,STEVE_FILTER='all';
+function rankSteveDailyMetrics(items){
+ const a=items.map(({s,m})=>({...m,s,last:m.last,h:(m.hits||{})[S.tg],sc:0}));
+ if(a.length){
+  const pc=(k,highBest)=>{[...a].sort((x,y)=>x[k]-y[k]).forEach((x,i)=>{const q=i/Math.max(1,a.length-1);x.sc+=highBest?q:1-q})};
+  // Same relative ranking inputs and BUY-zone verdict used by the All tab.
+  pc('mom',1);pc('vol',0);pc('h',1);pc('loss',0);pc('dd',1);
+  a.forEach(x=>{x.sc=(x.sc+(x.trend?1:0))/6;verdict(x)});
+ }
+ return a;
+}
+function steveSignal(x){
+ const R=x&&x.R||{},M=R.marketDaily||{};
+ if(R.bad&&R.bad.length)return{key:'data',label:'DATA UNAVAILABLE',kind:'hold',detail:R.bad[0]};
+ if(R.status==='missed')return{key:'missed',label:'MISSED · DO NOT CHASE',kind:'hold',detail:'Price moved beyond the planned entry zone. Wait for a fresh setup.'};
+ const dailyBuy=M.v==='buy';
+ const bullish=R.dir==='BULLISH'||R.cls==='BULLISH';
+ const strict=!!(R.vd&&R.vd.ok===true&&R.cls==='BULLISH'&&R.side==='long'&&R.quality!=='WEAK');
+ if(dailyBuy&&bullish&&strict){
+  if(R.status==='confirmed')return{key:'buy',label:'BUY · ENTRY CONFIRMED',kind:'buy',detail:'All-tab BUY-zone screen and Steve historical validation passed; entry trigger confirmed.'};
+  return{key:'zone',label:'BUY ZONE · WAIT FOR ENTRY',kind:'buy',detail:'Both screens passed, but price has not confirmed the entry trigger yet.'};
+ }
+ if(dailyBuy&&bullish){
+  const why=(R.vd&&R.vd.why&&R.vd.why[0])||(R.why&&R.why[0])||'Steve historical confirmation has not passed.';
+  return{key:'pending',label:'BUY ZONE · STEVE CHECK PENDING',kind:'hold',detail:why};
+ }
+ if(R.cls==='BEARISH'||R.dir==='BEARISH')return{key:'avoid',label:'AVOID',kind:'hold',detail:(R.why&&R.why[0])||'Bearish technical direction; not a long delivery setup.'};
+ if(M.v==='avoid')return{key:'avoid',label:'AVOID',kind:'hold',detail:(M.w&&M.w[0])||'The shared All-tab risk screen classified this stock as Avoid.'};
+ if(!M.v)return{key:'wait',label:'WAIT · RESCAN REQUIRED',kind:'hold',detail:'This saved result predates the shared daily BUY-zone check. Run Steve scan again.'};
+ const detail=(R.vd&&R.vd.why&&R.vd.why[0])||(M.w&&M.w[0])||(R.why&&R.why[0])||'The full BUY conditions are not aligned.';
+ return{key:'wait',label:'WAIT',kind:'hold',detail};
+}
 function drawSteve(){
  const host=$('steveResults');if(!host)return;
  if(!STEVE_RESULTS.length){host.innerHTML='';return}
- host.innerHTML='<div class="sub" style="margin:10px 2px 6px">Steve Delivery Top '+STEVE_RESULTS.length+' · '+new Date(STEVE_RESULTS[0].at||Date.now()).toLocaleTimeString()+'</div>'+STEVE_RESULTS.map((x,i)=>{
-  const R=x.R,ok=R&&!R.bad.length&&R.cls==='BULLISH';
-  const status=R.bad&&R.bad.length?'DATA UNAVAILABLE':(R.cls==='BULLISH'?'DELIVERY WATCH':R.cls==='BEARISH'?'WEAK':'MONITOR');
-  const detail=R.bad&&R.bad.length?R.bad[0]:(R.quality||'—')+' · '+Math.max(R.nb||0,R.ns||0)+'/8 checks';
-  return '<button class="row sg-'+(ok?'buy':'hold')+'" data-steve-stock="'+esc(x.s)+'" style="text-align:left;width:100%"><div class="grow"><span class="sym">#'+(i+1)+' '+esc(x.s)+'</span><div class="sub">'+esc(detail)+'</div><div class="sub">Daily close ₹'+f2(R.px||0)+'</div></div><span class="pill '+(ok?'buy':'hold')+'">'+status+'</span></button>'
- }).join('')+'<p class="note">Delivery-style technical list is independently ranked using daily price and volume history. Verified NSE deliverable quantity / delivery percentage is not present in this feed, so this is not an exchange delivery-data scanner. A bullish technical setup is not a guaranteed buy recommendation; check valuation, results, debt, corporate actions and your holding horizon.</p>';
+ const signals=STEVE_RESULTS.map(x=>({x,s:steveSignal(x)}));
+ const counts={all:signals.length,buy:0,zone:0,pending:0,wait:0,avoid:0,missed:0,data:0};
+ signals.forEach(z=>counts[z.s.key]=(counts[z.s.key]||0)+1);
+ const filters=[['all','All'],['buy','BUY'],['zone','BUY ZONE'],['pending','Check pending'],['wait','Wait'],['avoid','Avoid'],['missed','Missed']];
+ const visible=signals.filter(z=>STEVE_FILTER==='all'||(STEVE_FILTER==='zone'?(z.s.key==='zone'||z.s.key==='pending'):z.s.key===STEVE_FILTER));
+ host.innerHTML='<div class="sub" style="margin:10px 2px 6px">Steve Delivery Top '+STEVE_RESULTS.length+' · '+new Date(STEVE_RESULTS[0].at||Date.now()).toLocaleTimeString()+'</div>'+
+ '<div class="chips" style="margin:8px 0">'+filters.map(f=>'<button class="chip '+(STEVE_FILTER===f[0]?'on':'')+'" data-steve-filter="'+f[0]+'">'+f[1]+' '+(f[0]==='zone'?counts.zone+counts.pending:counts[f[0]])+'</button>').join('')+'</div>'+
+ '<p class="note">Validated BUY: '+counts.buy+' · BUY ZONE / pending: '+(counts.zone+counts.pending)+' · Wait: '+counts.wait+' · Avoid: '+counts.avoid+' · Missed: '+counts.missed+'.</p>'+
+ (visible.length?visible.map(({x,s},i)=>{
+  const R=x.R||{},M=R.marketDaily||{};
+  const detail=s.detail||((R.quality||'—')+' · '+Math.max(R.nb||0,R.ns||0)+'/8 checks');
+  const sub='Daily close ₹'+f2(R.px||M.last||0)+(M.sc!=null?' · All rank '+Math.round(M.sc*100)+'/100':'');
+  return '<button class="row sg-'+s.kind+'" data-steve-stock="'+esc(x.s)+'" style="text-align:left;width:100%"><div class="grow"><span class="sym">#'+(i+1)+' '+esc(x.s)+'</span><div class="sub">'+esc(detail)+'</div><div class="sub">'+esc(sub)+'</div></div><span class="pill '+s.kind+'">'+esc(s.label)+'</span></button>'
+ }).join(''):'<div class="empty">No stocks in this filter. Try All or run a fresh Steve scan.</div>')+
+ '<p class="note">Steve now uses the same 250-session BUY-zone screen and cross-sectional ranking as the All tab, then adds its own daily-candle technical report and 5-year historical validation. BUY is shown only when both screens pass and the entry trigger is confirmed. BUY ZONE is a candidate, not an instruction to place an order. This is a delivery-style technical screen, not verified NSE deliverable-quantity data.</p>';
 }
 async function scanSteve(){
  if(STEVE_BUSY)return;
- STEVE_BUSY=true;STEVE_STOP=false;STEVE_RESULTS=[];$('steveScan').textContent='Stop Steve scan';$('steveStatus').textContent='Loading NSE EQ universe…';drawSteve();
- let errors=0,done=0,analysed=0;const candidates=[];
+ STEVE_BUSY=true;STEVE_STOP=false;STEVE_RESULTS=[];STEVE_FILTER='all';$('steveScan').textContent='Stop Steve scan';$('steveStatus').textContent='Loading NSE EQ universe…';drawSteve();
+ let errors=0,done=0,unavailable=0,analysed=0;const metricItems=[];
+ const validMetrics=m=>!!(m&&m.hits&&Number.isFinite(m.liq)&&Number.isFinite(m.mom)&&Number.isFinite(m.vol)&&Number.isFinite(m.last));
  try{
   const syms=await tonyFullNseUniverse();if(!syms.length)throw Error('NSE EQ universe unavailable');
-  const cache=J('steveDailyCache',{}),now=Date.now(),pending=[];
-  for(const sym of syms){const c=cache[sym];if(c&&now-c.at<45*60*1000){if(c.v)candidates.push({s:sym,...c.v})}else pending.push(sym)}
-  $('steveStatus').textContent='NSE EQ '+syms.length+' symbols · '+pending.length+' daily histories to refresh · delivery liquidity screen.';
+  const cache=J('steveDailyCache',{}),now=Date.now(),fresh=12*60*60*1000,pending=[];
+  for(const sym of syms){
+   const mx=MX[sym],cc=cache[sym];
+   if(validMetrics(mx)&&now-Number(mx.t||0)<fresh){metricItems.push({s:sym,m:mx});continue}
+   if(cc&&validMetrics(cc.v)&&now-Number(cc.at||0)<fresh){metricItems.push({s:sym,m:cc.v});MX[sym]=cc.v;continue}
+   pending.push(sym);
+  }
+  $('steveStatus').textContent='NSE EQ '+syms.length+' symbols · '+metricItems.length+' shared daily metrics reused · '+pending.length+' histories to refresh. Using the same BUY-zone rules as All.';
   const q=pending.slice(),workers=Array.from({length:3},async()=>{while(q.length&&!STEVE_STOP){
-   const sym=q.shift();try{const h=await hist(sym,'1y'),v=tonyDailyPrefilterScore(h);if(v&&v.avgTurn>=2e7)candidates.push({s:sym,...v});cache[sym]={at:Date.now(),v:v&&v.avgTurn>=2e7?v:null}}
-   catch(e){errors++}done++;if(done%25===0){ls('steveDailyCache',JSON.stringify(cache));$('steveStatus').textContent='Steve daily scan '+done+'/'+pending.length+' · delivery candidates '+candidates.length+' · errors '+errors}await sleep(220)
+   const sym=q.shift();
+   try{const h=await hist(sym,'2y'),m=met(h);if(validMetrics(m)){m.t=Date.now();MX[sym]=m;cache[sym]={at:Date.now(),v:m};metricItems.push({s:sym,m})}else{cache[sym]={at:Date.now(),v:null};unavailable++}}
+   catch(e){errors++}
+   done++;if(done%20===0){ls('mx',JSON.stringify(MX));ls('steveDailyCache',JSON.stringify(cache));$('steveStatus').textContent='Steve shared daily screen '+done+'/'+pending.length+' · usable histories '+metricItems.length+' · unavailable '+unavailable+' · errors '+errors}await sleep(200)
   }});
-  await Promise.all(workers);ls('steveDailyCache',JSON.stringify(cache));
-  if(STEVE_STOP){$('steveStatus').textContent='Steve scan stopped; daily cache retained.';return}
-  candidates.sort((a,b)=>b.score-a.score);const shortlist=candidates.slice(0,80),q2=shortlist.map(x=>x.s),out=[];
+  await Promise.all(workers);ls('mx',JSON.stringify(MX));ls('steveDailyCache',JSON.stringify(cache));
+  if(STEVE_STOP){$('steveStatus').textContent='Steve scan stopped; completed daily metrics retained.';return}
+  const ranked=rankSteveDailyMetrics(metricItems).filter(x=>x.liq>=1e6);
+  ranked.sort((a,b)=>({buy:0,wait:1,avoid:2}[a.v]-({buy:0,wait:1,avoid:2}[b.v]))||b.sc-a.sc);
+  const dailyMap=new Map(ranked.map(x=>[x.s,x]));
+  const shortlist=ranked.slice(0,80),q2=shortlist.map(x=>x.s),out=[];
+  const buyCandidates=ranked.filter(x=>x.v==='buy').length;
+  $('steveStatus').textContent='Shared All-tab screen complete · '+syms.length+' NSE EQ symbols · '+buyCandidates+' BUY-zone candidates · Steve historical/technical confirmation on top '+shortlist.length+'.';
   const workers2=Array.from({length:3},async()=>{while(q2.length&&!STEVE_STOP){
-   const sym=q2.shift();try{const R=await tonyReport(sym,'stocks');R.marketDaily=candidates.find(x=>x.s===sym);const score=tonyCandidateScore(R)+(R.marketDaily?Math.max(-10,Math.min(15,R.marketDaily.score*.15)):0);out.push({s:sym,R,score,at:Date.now()})}catch(e){errors++}
-   analysed++;STEVE_RESULTS=out.slice().sort((a,b)=>b.score-a.score).slice(0,25);drawSteve();$('steveStatus').textContent='Steve delivery confirmation '+analysed+'/'+shortlist.length+' · '+candidates.length+' liquid delivery candidates · errors '+errors;await sleep(280)
+   const sym=q2.shift(),daily=dailyMap.get(sym);
+   try{const R=await tonyReport(sym,'stocks');R.marketDaily=daily||null;const priority=daily&&daily.v==='buy'?1000:daily&&daily.v==='wait'?500:0;const score=priority+(daily?daily.sc*100:0)+tonyCandidateScore(R);out.push({s:sym,R,score,at:Date.now()})}
+   catch(e){errors++}
+   analysed++;STEVE_RESULTS=out.slice().sort((a,b)=>b.score-a.score).slice(0,25);drawSteve();const validated=STEVE_RESULTS.filter(x=>steveSignal(x).key==='buy').length,zone=STEVE_RESULTS.filter(x=>['zone','pending'].includes(steveSignal(x).key)).length;
+   $('steveStatus').textContent='Steve confirmation '+analysed+'/'+shortlist.length+' · BUY '+validated+' · BUY ZONE '+zone+' · data errors '+errors;await sleep(280)
   }});
   await Promise.all(workers2);STEVE_RESULTS=out.sort((a,b)=>b.score-a.score).slice(0,25);ls('steve_top25',JSON.stringify(STEVE_RESULTS));
-  $('steveStatus').textContent='Steve scan complete · '+syms.length+' NSE EQ symbols checked · '+candidates.length+' liquid delivery candidates · '+analysed+' daily analyses · '+errors+' data errors · '+new Date().toLocaleTimeString()+'.';drawSteve();
+  const finalSignals=STEVE_RESULTS.map(x=>steveSignal(x)),validated=finalSignals.filter(x=>x.key==='buy').length,zone=finalSignals.filter(x=>['zone','pending'].includes(x.key)).length,wait=finalSignals.filter(x=>x.key==='wait').length,avoid=finalSignals.filter(x=>x.key==='avoid').length;
+  $('steveStatus').textContent='Steve complete · '+syms.length+' NSE EQ symbols · '+ranked.length+' liquid daily histories · shared BUY-zone candidates '+buyCandidates+' · Top '+STEVE_RESULTS.length+' → BUY '+validated+', BUY ZONE '+zone+', WAIT '+wait+', AVOID '+avoid+' · '+errors+' data errors · '+new Date().toLocaleTimeString()+'.';drawSteve();
   await syncBackgroundPlans();
  }catch(e){$('steveStatus').textContent='Steve scan failed: '+String(e&&e.message||e)}
  finally{STEVE_BUSY=false;$('steveScan').textContent='Scan NSE Delivery Top 25'}
@@ -891,9 +948,10 @@ function renderSteveSelected(){
  if(STEVE_VIEW_INDEX<0||STEVE_VIEW_INDEX>=STEVE_RESULTS.length)return;
  const x=STEVE_RESULTS[STEVE_VIEW_INDEX];RPT=x.R;
  const nav=STEVE_RESULTS.length>1?'<div class="two" style="margin:12px 0"><button class="sec" data-steve-step="-1" '+(STEVE_VIEW_INDEX<=0?'disabled':'')+'>← Previous stock</button><button class="sec" data-steve-step="1" '+(STEVE_VIEW_INDEX>=STEVE_RESULTS.length-1?'disabled':'')+'>Next stock →</button></div><p class="note" style="text-align:center">Stock '+(STEVE_VIEW_INDEX+1)+' of '+STEVE_RESULTS.length+' · same scan results, no rescan needed</p>':'';
- $('steveReport').innerHTML=repHtml(RPT)+nav;$('steveReport').scrollIntoView({behavior:'smooth',block:'start'});
+ const decision=steveSignal(x),decisionCard='<div class="panel" style="margin:8px 0"><b>Steve classification: '+esc(decision.label)+'</b><p class="note" style="margin:5px 0 0">'+esc(decision.detail)+'</p></div>';
+ $('steveReport').innerHTML=decisionCard+repHtml(RPT)+nav;$('steveReport').scrollIntoView({behavior:'smooth',block:'start'});
 }
-$('steveResults').onclick=e=>{const b=e.target.closest('[data-steve-stock]');if(!b)return;const i=STEVE_RESULTS.findIndex(z=>z.s===b.dataset.steveStock);if(i<0)return;STEVE_VIEW_INDEX=i;renderSteveSelected()};
+$('steveResults').onclick=e=>{const f=e.target.closest('[data-steve-filter]');if(f){STEVE_FILTER=f.dataset.steveFilter;drawSteve();return}const b=e.target.closest('[data-steve-stock]');if(!b)return;const i=STEVE_RESULTS.findIndex(z=>z.s===b.dataset.steveStock);if(i<0)return;STEVE_VIEW_INDEX=i;renderSteveSelected()};
 $('steveReport').onclick=e=>{const b=e.target.closest('[data-steve-step]');if(!b)return;const next=STEVE_VIEW_INDEX+Number(b.dataset.steveStep);if(next>=0&&next<STEVE_RESULTS.length){STEVE_VIEW_INDEX=next;renderSteveSelected()}};
 /* ===== Picks: automatic data collection + BUY / DON'T BUY list (India, Tony engine) ===== */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
