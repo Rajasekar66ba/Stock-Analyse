@@ -208,6 +208,15 @@ jobs:
           if groovy.is_file():
               p = groovy
               s = p.read_text(encoding="utf-8")
+              # Pin the Capacitor 6 Android compile SDK explicitly to API 34.
+              if re.search(r'(?m)^\s*compileSdkVersion\b', s):
+                  s = re.sub(r'(?m)^(\s*)compileSdkVersion\b.*$', r'\g<1>compileSdkVersion 34', s, count=1)
+              elif re.search(r'(?m)^\s*compileSdk\b', s):
+                  s = re.sub(r'(?m)^(\s*)compileSdk\b.*$', r'\g<1>compileSdk 34', s, count=1)
+              else:
+                  am = re.search(r'(?m)^android\s*\{', s)
+                  if not am: sys.exit("Could not find android { } block to set compile SDK.")
+                  s = s[:am.end()] + "\n    compileSdkVersion 34" + s[am.end():]
               if not re.search(r'(?m)^\s*applicationId\s+["\']com\.mystocks\.app["\']', s):
                   sys.exit("Expected applicationId com.mystocks.app not found; refusing to change app identity.")
               if not re.search(r"(?s)signingConfigs\s*\{.*?release\s*\{", s):
@@ -234,6 +243,15 @@ jobs:
           elif kotlin.is_file():
               p = kotlin
               s = p.read_text(encoding="utf-8")
+              # Pin the Capacitor 6 Android compile SDK explicitly to API 34.
+              if re.search(r'(?m)^\s*compileSdk\s*=', s):
+                  s = re.sub(r'(?m)^(\s*)compileSdk\s*=.*$', r'\g<1>compileSdk = 34', s, count=1)
+              elif re.search(r'(?m)^\s*compileSdkVersion\b', s):
+                  s = re.sub(r'(?m)^(\s*)compileSdkVersion\b.*$', r'\g<1>compileSdk = 34', s, count=1)
+              else:
+                  am = re.search(r'(?m)^android\s*\{', s)
+                  if not am: sys.exit("Could not find android { } block to set compile SDK.")
+                  s = s[:am.end()] + "\n    compileSdk = 34" + s[am.end():]
               if not re.search(r'(?m)^\s*applicationId\s*=\s*"com\.mystocks\.app"', s):
                   sys.exit("Expected applicationId com.mystocks.app not found; refusing to change app identity.")
               if not re.search(r"(?s)signingConfigs\s*\{.*?create\(\"release\"\)", s):
@@ -263,11 +281,18 @@ jobs:
               sys.exit("android/app Gradle file not found (build.gradle or build.gradle.kts).")
 
           p.write_text(s, encoding="utf-8")
-          print(f"Permanent release signing configured; versionCode={version_code}; applicationId unchanged.")
+          print(f"Permanent release signing configured; compileSdk=34; versionCode={version_code}; applicationId unchanged.")
           PY
 
       - name: Build signed release APK (retry transient repository errors)
         shell: bash
+        # These variables must also exist in THIS step. GitHub Actions step-level
+        # env values do not automatically carry over from the signing-setup step.
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/stock-analyse-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd android
