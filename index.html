@@ -102,7 +102,7 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <div id="sh"><div class="sheet" id="shc"></div></div>
 <div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
 <label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea>
-<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:4px 0">Checking this device…</p><textarea class="in" id="fcmTokenField" rows="3" readonly placeholder="FCM device token appears here after Android registration"></textarea><div class="two"><button class="sec" id="refreshFcmToken" type="button">Refresh / retry registration</button><button class="go" id="copyFcmToken" type="button">Copy FCM token</button></div><p class="note" id="pushWorkerStatus" style="margin:4px 0 0">Push service status not checked.</p><p class="note" style="margin:4px 0 0">Keep this token private. Copy it only into your own PowerShell test.</p></div>
+<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:4px 0">Checking this device…</p><textarea class="in" id="fcmTokenField" rows="3" readonly placeholder="FCM device token appears here after Android registration"></textarea><div class="two"><button class="sec" id="refreshFcmToken" type="button">Refresh / retry registration</button><button class="go" id="copyFcmToken" type="button">Copy FCM token</button></div><p class="note" id="pushWorkerStatus" style="margin:4px 0 0">Push service status not checked.</p><hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><b>Background Tony / Steve alerts</b><p class="note" id="backgroundMonitorStatus" style="margin:4px 0">Scan Top 25 in Tony or Steve to upload validated plans for background price monitoring.</p><div class="two"><button class="go" id="syncBackgroundPlans" type="button">Sync validated plans</button><button class="sec" id="clearBackgroundPlans" type="button">Clear monitors</button></div><p class="note" style="margin:6px 0 0">Only validated long setups are monitored. Worker checks price levels; it does not scan the whole NSE list, give guaranteed signals or place orders. Yahoo prices may be delayed. Verify in your broker app.</p><p class="note" style="margin:4px 0 0">Keep this token private. Copy it only into your own PowerShell test.</p></div>
 <button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
 <div id="ad"><div class="sheet"><b style="font-size:18px">Add a stock I bought</b>
 <label for="am">Market</label><select class="in" id="am"><option value="in">India (NSE)</option><option value="us">US (NASDAQ / NYSE)</option></select><label for="as">Symbol</label><input class="in" id="as" placeholder="e.g. TATAMOTORS or AAPL" autocapitalize="characters" autocomplete="off">
@@ -142,8 +142,71 @@ async function checkStockPushWorker(){
   const r=await fetch(STOCK_PUSH_URL+'/health',{cache:'no-store'});
   const d=await r.json();
   if(!r.ok||!d.ok)throw Error('HTTP '+r.status);
-  out.textContent='Push service reachable · '+(d.mode||'status available')+' · trading signals '+(d.tradingSignalsEnabled?'enabled':'not enabled on server');
+  out.textContent='Push service reachable · '+(d.mode||'status available')+' · background plan monitoring '+(d.backgroundMonitorSupported?'supported':'not configured')+' · independent server-side signal generation '+(d.tradingSignalsEnabled?'enabled':'disabled');
  }catch(e){out.textContent='Could not reach push service: '+String(e&&e.message||e);}
+}
+function backgroundPlanFromResult(item,agent){
+ const R=item&&item.R?item.R:item;
+ if(!R||!Array.isArray(R.bad)||R.bad.length||!R.vd||R.vd.ok!==true)return null;
+ if(R.dir!=='BULLISH'||R.cls!=='BULLISH'||R.side!=='long'||R.quality==='WEAK')return null;
+ if(R.status==='missed'||R.status==='unconfirmed')return null;
+ const mode=agent==='Steve'?'stocks':String(R.m||'').toLowerCase();
+ if(!['5m','15m','30m','swing','stocks'].includes(mode))return null;
+ const nums=[R.trig,R.zone,R.stop,R.t1,R.t2,R.t3,R.lastC];
+ if(!nums.every(x=>Number.isFinite(Number(x)))||Number(R.lastC)<=0)return null;
+ return{
+  symbol:String(R.sym||item.s||'').toUpperCase(),agent,mode,side:'long',direction:R.dir,
+  classification:R.cls,validated:true,quality:R.quality||'MODERATE',
+  trigger:Number(R.trig),zone:Number(R.zone),stop:Number(R.stop),
+  target1:Number(R.t1),target2:Number(R.t2),target3:Number(R.t3),
+  referencePrice:Number(R.live&&R.live.p||R.px||0),generatedAt:Number(R.at||Date.now()),
+  candleAt:Number(R.lastC)*1000
+ };
+}
+async function syncBackgroundPlans(){
+ const status=$('backgroundMonitorStatus');
+ const token=localStorage.getItem('stock_fcm_token')||'';
+ if(!token){if(status)status.textContent='No FCM token on this device. Enable notifications and tap Refresh / retry registration first.';return;}
+ const candidates=[];
+ try{
+  for(const item of (Array.isArray(TONY_SCAN_RESULTS)?TONY_SCAN_RESULTS:[])){
+   const plan=backgroundPlanFromResult(item,'Tony');if(plan)candidates.push({...plan,score:Number(item.score)||0});
+  }
+  for(const item of (Array.isArray(STEVE_RESULTS)?STEVE_RESULTS:[])){
+   const plan=backgroundPlanFromResult(item,'Steve');if(plan)candidates.push({...plan,score:Number(item.score)||0});
+  }
+ }catch(e){if(status)status.textContent='No saved Tony / Steve scan results found yet. Run a scan first.';return;}
+ const unique=new Map();
+ candidates.sort((a,b)=>b.score-a.score).forEach(p=>{const k=[p.symbol,p.mode,p.side,p.trigger.toFixed(2),p.stop.toFixed(2)].join('|');if(!unique.has(k))unique.set(k,p)});
+ const plans=[...unique.values()].slice(0,25).map(({score,...p})=>p);
+ if(status)status.textContent='Uploading '+plans.length+' backtest-validated long setup(s) to the background monitor…';
+ try{
+  const r=await fetch(STOCK_PUSH_URL+'/sync-plans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,plans})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||('HTTP '+r.status));
+  localStorage.setItem('stock_fcm_last_plan_sync',String(Date.now()));
+  if(status)status.textContent='Background monitor synced · '+d.active+' active plan(s) · '+d.synced+' new/updated validated setup(s). Checks run during NSE market hours when the Cron trigger is configured.';
+ }catch(e){if(status)status.textContent='Could not sync background plans: '+String(e&&e.message||e);}
+}
+async function clearBackgroundPlans(){
+ const status=$('backgroundMonitorStatus'),token=localStorage.getItem('stock_fcm_token')||'';
+ if(!token){if(status)status.textContent='No registered FCM token found. Open the app and refresh registration first.';return;}
+ if(status)status.textContent='Clearing background monitor plans…';
+ try{
+  const r=await fetch(STOCK_PUSH_URL+'/clear-plans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||('HTTP '+r.status));
+  if(status)status.textContent='Background monitors cleared. No more price-level alerts will be sent for the old plans.';
+ }catch(e){if(status)status.textContent='Could not clear monitors: '+String(e&&e.message||e);}
+}
+async function refreshBackgroundMonitorStatus(){
+ const status=$('backgroundMonitorStatus'),token=localStorage.getItem('stock_fcm_token')||'';
+ if(!status||!token)return;
+ try{
+  const r=await fetch(STOCK_PUSH_URL+'/monitor-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||('HTTP '+r.status));
+  const last=d.lastCheckAt?new Date(d.lastCheckAt).toLocaleTimeString():'not run yet';
+  status.textContent='Background monitor · '+d.active+' active plan(s) · last price-check '+last+(d.cronSeen?' · Cron trigger has run':' · Cron trigger not seen yet — add the Cloudflare schedule')+(d.lastError?' · last issue: '+d.lastError:'')+'.';
+ }catch(e){status.textContent='Background monitor status unavailable: '+String(e&&e.message||e);}
 }
 async function copyStockFcmToken(){
  const token=localStorage.getItem('stock_fcm_token')||'';
@@ -222,6 +285,7 @@ async function setupStockPush(){
     localStorage.removeItem('stock_fcm_server_registration_error');
     console.info('Stock Analyse push device registered.');
     renderStockPushSettings('FCM token successfully registered with the push server.');
+    setTimeout(()=>syncBackgroundPlans(),1200);
    }catch(error){
     localStorage.setItem('stock_fcm_server_registration_error',String(error&&error.message||error));
     console.warn('Push token saved locally but server registration failed.',error);
@@ -456,7 +520,7 @@ $('list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.s);if
 $('chips').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;S.lim=50;draw()}};
 $('q').oninput=e=>{S.q=e.target.value.trim().toUpperCase();S.lim=50;draw();clearTimeout(kt);kt=setTimeout(poll,600)};
 $('sh').onclick=e=>{if(e.target.id==='sh')$('sh').classList.remove('on')};
-$('go').onclick=scan;$('gear').onclick=()=>{$('set').classList.add('on');renderStockPushSettings();checkStockPushWorker()};$('copyFcmToken').onclick=copyStockFcmToken;$('refreshFcmToken').onclick=refreshStockFcmToken;
+$('go').onclick=scan;$('gear').onclick=()=>{$('set').classList.add('on');renderStockPushSettings();checkStockPushWorker();refreshBackgroundMonitorStatus()};$('copyFcmToken').onclick=copyStockFcmToken;$('refreshFcmToken').onclick=refreshStockFcmToken;$('syncBackgroundPlans').onclick=syncBackgroundPlans;$('clearBackgroundPlans').onclick=clearBackgroundPlans;
 $('tgs').innerHTML=[10,15,20,25].map(t=>`<button class="chip ${S.tg===t?'on':''}" data-t="${t}">${t}%</button>`).join('');
 $('tgs').onclick=e=>{if(e.target.dataset.t){S.tg=+e.target.dataset.t;ls('tg',S.tg);[...$('tgs').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===S.tg));draw()}};
 $('ok').onclick=()=>{ls('wl',parse('wl').join(','));ls('wlu',parse('wlu').join(','));$('set').classList.remove('on');draw();poll()};
@@ -698,7 +762,7 @@ $('tsv').onclick=async e=>{const t=e.target,b=t.closest('button');if(!b)return;
 
 
 /* ===== Tony full NSE EQ market scan -> shortlist -> Top 25 intraday ===== */
-let TONY_SCAN_BUSY=false,TONY_SCAN_RESULTS=[],TONY_FULL_STOP=false;
+let TONY_SCAN_BUSY=false,TONY_SCAN_RESULTS=J('tony_top25',[]),TONY_FULL_STOP=false;
 const TONY_PREFILTER_LIMIT=100;
 function tonyCandidateScore(R){
  if(!R||!Array.isArray(R.bad)||R.bad.length)return -100;
@@ -767,8 +831,9 @@ async function scanTonyTop25(){
   $('tsTopStatus').textContent='Daily screen complete: '+syms.length+' NSE EQ symbols · '+dailyCandidates.length+' liquid candidates · intraday confirmation on top '+shortlist.length+'.';
   const q2=shortlist.map(x=>x.s),results=[];let intradayErrors=0;
   const workers2=Array.from({length:3},async()=>{while(q2.length&&!TONY_FULL_STOP){const s=q2.shift();try{const R=await tonyReport(s,TS.m);const daily=dailyCandidates.find(x=>x.s===s);R.marketDaily=daily;const score=tonyCandidateScore(R)+(daily?Math.max(-10,Math.min(15,daily.score*.15)):0);results.push({s,R,score});if(R.bad&&R.bad.length)intradayErrors++;}catch(e){intradayErrors++;results.push({s,R:{sym:s,m:TS.m,sw:false,at:Date.now(),src:'Yahoo Finance',bad:['Analysis failed: '+String(e&&e.message||e)],why:[],cls:'NO TRADE'},score:-100})}analysed++;TONY_SCAN_RESULTS=results.slice().sort((a,b)=>b.score-a.score).slice(0,25);$('tsTopStatus').textContent='Intraday confirmation '+analysed+'/'+shortlist.length+' · full NSE universe '+syms.length+' · unavailable '+(errors+intradayErrors);drawTonyTop25();await sleep(300)}});
-  await Promise.all(workers2);TONY_SCAN_RESULTS.sort((a,b)=>b.score-a.score);
+  await Promise.all(workers2);TONY_SCAN_RESULTS.sort((a,b)=>b.score-a.score);ls('tony_top25',JSON.stringify(TONY_SCAN_RESULTS));
   $('tsTopStatus').textContent='Full NSE scan complete · '+syms.length+' EQ symbols checked · '+dailyCandidates.length+' liquid candidates · '+analysed+' intraday analysed · '+(errors+intradayErrors)+' data errors · '+new Date().toLocaleTimeString()+'.';
+  await syncBackgroundPlans();
  }catch(e){$('tsTopStatus').textContent='Full NSE scan failed: '+String(e&&e.message||e)+'. Check internet and retry.'}
  finally{TONY_SCAN_BUSY=false;$('tsTopScan').disabled=false;$('tsTopScan').textContent='Scan full NSE → Top 25';drawTonyTop25()}
 }
@@ -809,6 +874,7 @@ async function scanSteve(){
   }});
   await Promise.all(workers2);STEVE_RESULTS=out.sort((a,b)=>b.score-a.score).slice(0,25);ls('steve_top25',JSON.stringify(STEVE_RESULTS));
   $('steveStatus').textContent='Steve scan complete · '+syms.length+' NSE EQ symbols checked · '+candidates.length+' liquid delivery candidates · '+analysed+' daily analyses · '+errors+' data errors · '+new Date().toLocaleTimeString()+'.';drawSteve();
+  await syncBackgroundPlans();
  }catch(e){$('steveStatus').textContent='Steve scan failed: '+String(e&&e.message||e)}
  finally{STEVE_BUSY=false;$('steveScan').textContent='Scan NSE Delivery Top 25'}
 }
