@@ -1,0 +1,91 @@
+STOCK ANALYSE — CLOUDFLARE BACKGROUND PRICE MONITOR SETUP
+========================================================
+
+This Worker monitors validated candidate plans submitted by the Android app. It does NOT
+scan all NSE shares by itself, does NOT generate a new strategy signal while the app is
+closed, and does NOT place broker orders.
+
+A. REPLACE THE CLOUDFLARE WORKER CODE
+------------------------------------
+1. Open Cloudflare Dashboard.
+2. Go to Workers & Pages > stock-analyse-push.
+3. Select Edit code.
+4. Open the current worker.js editor.
+5. Select all old code and replace it with the full contents of:
+      cloudflare/stock-analyse-push-worker.js
+6. Save and Deploy.
+
+Do not delete or regenerate the current Cloudflare KV namespaces or secrets.
+
+B. VERIFY EXISTING BINDINGS AND SECRETS
+---------------------------------------
+Settings > Variables and secrets / Bindings must retain:
+- KV binding name DEVICE_TOKENS -> your existing stock-device-tokens namespace
+- KV binding name HEALTH        -> your existing stock-health namespace
+- Secret ADMIN_SECRET
+- Secret FIREBASE_SERVICE_ACCOUNT_JSON
+
+The Firebase service-account JSON must stay in Cloudflare Secrets. Never paste it into
+GitHub source files or share it in chat.
+
+C. ADD THE CRON TRIGGER
+-----------------------
+1. Open Settings > Triggers > Cron Triggers.
+2. Add this schedule:
+
+      * 3-10 * * 1-5
+
+This is a UTC schedule (every minute during UTC hours 03 through 10, Monday-Friday).
+The Worker itself only performs price checks between 09:20 and 15:20 India time on weekdays.
+A newly added/changed Cron Trigger may take several minutes to propagate.
+
+D. UPDATE AND BUILD THE ANDROID APP
+-----------------------------------
+1. Upload/commit the updated project files from this ZIP to the same GitHub repository.
+2. Keep .github/workflows/build.yml, android/app/google-services.json and GitHub signing
+   Secrets unless you intentionally need to update them. The workflow is not changed here.
+3. Wait for GitHub Actions Build Android Release APK to finish successfully.
+4. Install the new app update. Since the permanent release signing key is already in use,
+   normal later builds should update in place with increasing versionCode.
+
+E. TURN ON BACKGROUND PRICE MONITORING
+--------------------------------------
+1. Open Stock Analyse.
+2. Open Tony and run Scan Top 25 NSE stocks; wait for the scan to finish.
+3. Optionally open Steve and run Scan NSE Delivery Top 25.
+4. Open Settings > Background Tony / Steve alerts.
+5. Tap Sync validated plans. The app also syncs automatically after a completed scan.
+6. Status should show the number of active plans. After the Worker Cron has run, it should
+   show that a Cron trigger has been seen.
+
+Only bullish/long plans where the app's existing backtest validation passes are uploaded.
+The current short-side historical backtest is not complete, so short-entry alerts are
+intentionally disabled. A scan may upload zero plans; that means no candidate passed the
+current evidence gate, not that the service is broken.
+
+F. ALERT TYPES
+---------------
+- Entry trigger reached (within the planned entry zone)
+- Entry missed / do not chase (price ran beyond the zone)
+- Stop level crossed
+- Target 1 reached (reference stop moves to break-even)
+- Target 2 reached
+- Target 3 reached / plan closed
+
+Alerts are sampled price-level notifications. They are not trading orders, guaranteed
+signals, or a substitute for verifying the live price and position in your broker app.
+
+G. IMPORTANT FREE-TIER / DATA LIMITATIONS
+-----------------------------------------
+- The Worker checks up to three active plans per one-minute Cron run to stay lightweight.
+  A full 25-plan list rotates in about nine runs (about nine minutes).
+- New NSE candidates are discovered by running the app scanner. The Worker monitors the
+  latest submitted candidates while the app is closed; it does not rescan the full exchange.
+- Yahoo Finance chart data is unofficial and may be delayed, incomplete or rate-limited.
+  Stale/missing quotes are skipped rather than converted into alerts.
+- The Worker does not have an official NSE holiday calendar. On holidays, missing/stale
+  5-minute quotes should cause checks to be skipped.
+- Verified NSE F&O open interest / delivery percentage is not connected.
+- No broker order placement or auto-trading is implemented.
+
+To stop all active plans for this device, use Settings > Clear monitors.
