@@ -28,6 +28,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -37,8 +38,6 @@ jobs:
 
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
 
       - name: Validate project
         run: node scripts/validate.mjs
@@ -47,70 +46,114 @@ jobs:
         run: npm install --no-audit --no-fund --prefer-offline
 
       - name: Ensure Android platform is complete
+        shell: bash
         run: |
           set -euo pipefail
-          # A partial android/ folder may exist only because google-services.json
-          # was uploaded there. Capacitor needs to generate the complete native project.
-          if [ ! -f android/gradlew ] || { [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; }; then
+          mkdir -p "$RUNNER_TEMP/stock-analyse-firebase"
+          if [ -s android/app/google-services.json ]; then
+            cp android/app/google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
+          elif [ -s google-services.json ]; then
+            cp google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
+          fi
+
+          if [ ! -f android/gradlew ] || \
+             { [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; }; then
             echo "Android platform is missing or incomplete; regenerating it with Capacitor."
-            mkdir -p "$RUNNER_TEMP/stock-analyse-firebase"
-            if [ -s android/app/google-services.json ]; then
-              cp android/app/google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
-            elif [ -s google-services.json ]; then
-              cp google-services.json "$RUNNER_TEMP/stock-analyse-firebase/google-services.json"
-            fi
             rm -rf android
             npx cap add android
-            if [ -s "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" ]; then
-              cp "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" android/app/google-services.json
-            fi
+          fi
+
+          if [ -s "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" ]; then
+            mkdir -p android/app
+            cp "$RUNNER_TEMP/stock-analyse-firebase/google-services.json" android/app/google-services.json
           fi
 
       - name: Sync Capacitor
         run: npx cap sync android
 
       - name: Configure Firebase Cloud Messaging
+        shell: bash
         run: |
           set -euo pipefail
-          test -s google-services.json || { echo "::error::google-services.json is missing from repository root"; exit 1; }
-          cp google-services.json android/app/google-services.json
+          if [ -s google-services.json ]; then
+            cp google-services.json android/app/google-services.json
+          elif [ -s android/app/google-services.json ]; then
+            echo "Using android/app/google-services.json."
+          else
+            echo "::error::google-services.json is missing from repository root and android/app/"
+            exit 1
+          fi
+
           python3 - <<'PY'
           from pathlib import Path
           import re, sys
-          root = Path("android/build.gradle")
-          app = Path("android/app/build.gradle")
-          if not root.is_file() or not app.is_file():
-              sys.exit("Expected Capacitor Android Groovy Gradle files were not generated.")
-          r = root.read_text(encoding="utf-8")
-          plugin = "classpath 'com.google.gms:google-services:4.4.2'"
-          if plugin not in r:
-              m = re.search(r'(?s)(dependencies\s*\{)', r)
-              if not m: sys.exit("Could not find root Gradle dependencies block for Google Services plugin.")
-              r = r[:m.end()] + "\n        " + plugin + r[m.end():]
-          root.write_text(r, encoding="utf-8")
-          a = app.read_text(encoding="utf-8")
-          apply = "apply plugin: 'com.google.gms.google-services'"
-          if apply not in a: a += "\n" + apply + "\n"
-          app.write_text(a, encoding="utf-8")
-          print("Firebase google-services plugin and app config installed.")
+
+          root = Path("android")
+          root_groovy = root / "build.gradle"
+          root_kotlin = root / "build.gradle.kts"
+          app_groovy = root / "app/build.gradle"
+          app_kotlin = root / "app/build.gradle.kts"
+
+          if root_groovy.is_file() and app_groovy.is_file():
+              r = root_groovy.read_text(encoding="utf-8")
+              plugin = "classpath 'com.google.gms:google-services:4.4.2'"
+              if plugin not in r:
+                  m = re.search(r'(?s)(dependencies\s*\{)', r)
+                  if not m:
+                      sys.exit("Could not find root Gradle dependencies block.")
+                  r = r[:m.end()] + "\n        " + plugin + r[m.end():]
+              root_groovy.write_text(r, encoding="utf-8")
+
+              a = app_groovy.read_text(encoding="utf-8")
+              apply = "apply plugin: 'com.google.gms.google-services'"
+              if apply not in a:
+                  a += "\n" + apply + "\n"
+              app_groovy.write_text(a, encoding="utf-8")
+              print("Configured Google Services plugin for Groovy Gradle.")
+
+          elif root_kotlin.is_file() and app_kotlin.is_file():
+              r = root_kotlin.read_text(encoding="utf-8")
+              plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
+              if "com.google.gms.google-services" not in r:
+                  m = re.search(r'(?m)^plugins\s*\{', r)
+                  if not m:
+                      sys.exit("Could not find plugins { } in android/build.gradle.kts.")
+                  r = r[:m.end()] + "\n" + plugin_line + r[m.end():]
+              root_kotlin.write_text(r, encoding="utf-8")
+
+              a = app_kotlin.read_text(encoding="utf-8")
+              app_line = '    id("com.google.gms.google-services")'
+              if "com.google.gms.google-services" not in a:
+                  m = re.search(r'(?m)^plugins\s*\{', a)
+                  if not m:
+                      sys.exit("Could not find plugins { } in android/app/build.gradle.kts.")
+                  a = a[:m.end()] + "\n" + app_line + a[m.end():]
+              app_kotlin.write_text(a, encoding="utf-8")
+              print("Configured Google Services plugin for Kotlin Gradle.")
+          else:
+              sys.exit("Android Gradle files not found in either Groovy or Kotlin DSL format.")
           PY
+
       - name: Enable Android hardware back navigation
+        shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re, sys
+          import re
           files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
           if not files:
-              sys.exit("MainActivity.java not found after Capacitor sync")
-          p = files[0]
-          text = p.read_text(encoding="utf-8")
-          if "window.__handleAppBack" in text:
-              print("Back navigation override already present")
+              print("No Java MainActivity found; leaving native back handling unchanged.")
               raise SystemExit(0)
-          pattern = r"(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)"
-          m = re.search(pattern, text)
+          p = files[0]
+          source = p.read_text(encoding="utf-8")
+          if "window.__handleAppBack" in source:
+              print("Back navigation override already present.")
+              raise SystemExit(0)
+          m = re.search(r"(public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)", source)
           if not m:
-              sys.exit("Could not identify Capacitor MainActivity class")
+              print("MainActivity does not match the standard Capacitor Java template; skipping optional back override.")
+              raise SystemExit(0)
           method = r'''
               @Override
               public void onBackPressed() {
@@ -118,9 +161,6 @@ jobs:
                       super.onBackPressed();
                       return;
                   }
-
-                  // Let the app close its in-app news reader / return to the previous tab first.
-                  // If the web app has nothing to consume, allow Android's normal back behavior.
                   bridge.getWebView().evaluateJavascript(
                       "(function(){try{return !!(window.__handleAppBack && window.__handleAppBack());}catch(e){return false;}})()",
                       handled -> {
@@ -131,12 +171,13 @@ jobs:
                   );
               }
           '''
-          text = text[:m.end()] + method + text[m.end():]
-          p.write_text(text, encoding="utf-8")
+          source = source[:m.end()] + method + source[m.end():]
+          p.write_text(source, encoding="utf-8")
           print("Installed Android WebView back-stack handling in", p)
           PY
 
-      - name: Configure permanent release signing
+      - name: Configure permanent release signing and version
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -146,14 +187,12 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           set -euo pipefail
-
           for secret_name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!secret_name:-}" ]; then
               echo "::error::Missing repository secret: ${secret_name}"
               exit 1
             fi
           done
-
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
@@ -161,83 +200,80 @@ jobs:
           from pathlib import Path
           import os, re, sys
 
-          gradle_file = Path("android/app/build.gradle")
-          if not gradle_file.is_file():
-              sys.exit("ERROR: android/app/build.gradle was not generated.")
-          text = gradle_file.read_text(encoding="utf-8")
-
-          if not re.search(r'(?m)^\s*applicationId\s+["\']com\.mystocks\.app["\']', text):
-              sys.exit("ERROR: Expected applicationId com.mystocks.app not found; refusing to change app identity.")
-
-          android_match = re.search(r'(?m)^android\s*\{', text)
-          if not android_match:
-              sys.exit("ERROR: Could not find android { } block.")
-
-          if "signingConfigs" not in text:
-              signing_block = """
-              signingConfigs {
-                  release {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-          """
-              text = text[:android_match.end()] + signing_block + text[android_match.end():]
-
-          build_types = re.search(r'(?m)^\s*buildTypes\s*\{', text)
-          if not build_types:
-              sys.exit("ERROR: Could not find buildTypes { } block.")
-          release = re.search(r'(?m)^\s*release\s*\{', text[build_types.end():])
-          if not release:
-              sys.exit("ERROR: Could not find release build type.")
-          release_start = build_types.end() + release.end()
-          if not re.search(r'(?m)^\s*signingConfig\s+signingConfigs\.release\b', text[release_start:]):
-              text = text[:release_start] + "\n            signingConfig signingConfigs.release" + text[release_start:]
-
+          android = Path("android/app")
+          groovy = android / "build.gradle"
+          kotlin = android / "build.gradle.kts"
           version_code = os.environ.get("VERSION_CODE", "").strip()
           if not version_code.isdigit() or int(version_code) < 1:
-              sys.exit("ERROR: Invalid GitHub run number for versionCode.")
+              sys.exit("Invalid GitHub run number for versionCode.")
+          if groovy.is_file():
+              p = groovy
+              s = p.read_text(encoding="utf-8")
+              if not re.search(r'(?m)^\s*applicationId\s+["\']com\.mystocks\.app["\']', s):
+                  sys.exit("Expected applicationId com.mystocks.app not found; refusing to change app identity.")
+              if not re.search(r"(?s)signingConfigs\s*\{.*?release\s*\{", s):
+                  m = re.search(r'(?m)^android\s*\{', s)
+                  if not m: sys.exit("Could not find android { } block.")
+                  block = "\n    signingConfigs {\n        release {\n            storeFile file(System.getenv(\"ANDROID_KEYSTORE_PATH\"))\n            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")\n        }\n    }\n"
+                  s = s[:m.end()] + block + s[m.end():]
+              bm = re.search(r'(?m)^\s*buildTypes\s*\{', s)
+              if not bm: sys.exit("Could not find buildTypes block.")
+              rm = re.search(r'(?m)^\s*release\s*\{', s[bm.end():])
+              if not rm: sys.exit("Could not find release build type.")
+              start = bm.end() + rm.end()
+              if not re.search(r'(?m)^\s*signingConfig\s+signingConfigs\.release\b', s[start:]):
+                  s = s[:start] + "\n            signingConfig signingConfigs.release" + s[start:]
+              dm = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', s)
+              if not dm: sys.exit("Could not find defaultConfig block.")
+              b = dm.group(1)
+              if not re.search(r'(?m)^\s*versionCode\s+\d+', b):
+                  sys.exit("No numeric versionCode found in defaultConfig.")
+              b = re.sub(r'(?m)^(\s*)versionCode\s+\d+\s*$', rf'\g<1>versionCode {version_code}', b, count=1)
+              b = re.sub(r'(?m)^(\s*)versionName\s+["\'][^"\']*["\']\s*$', rf'\g<1>versionName "1.{version_code}"', b, count=1)
+              s = s[:dm.start(1)] + b + s[dm.end(1):]
 
-          default_config = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', text)
-          if not default_config:
-              sys.exit("ERROR: Could not find defaultConfig block.")
-          block = default_config.group(1)
-          if not re.search(r'(?m)^\s*versionCode\s+\d+\s*$', block):
-              sys.exit("ERROR: No numeric versionCode found in defaultConfig.")
-          block = re.sub(r'(?m)^(\s*)versionCode\s+\d+\s*$', rf'\g<1>versionCode {version_code}', block, count=1)
-          text = text[:default_config.start(1)] + block + text[default_config.end(1):]
-          text = re.sub(r'(?m)^(\s*)versionName\s+["\'][^"\']*["\']\s*$', rf'\g<1>versionName "1.{version_code}"', text, count=1)
+          elif kotlin.is_file():
+              p = kotlin
+              s = p.read_text(encoding="utf-8")
+              if not re.search(r'(?m)^\s*applicationId\s*=\s*"com\.mystocks\.app"', s):
+                  sys.exit("Expected applicationId com.mystocks.app not found; refusing to change app identity.")
+              if not re.search(r"(?s)signingConfigs\s*\{.*?create\(\"release\"\)", s):
+                  am = re.search(r'(?m)^android\s*\{', s)
+                  if not am: sys.exit("Could not find android { } block.")
+                  block = "\n    signingConfigs {\n        create(\"release\") {\n            storeFile = file(System.getenv(\"ANDROID_KEYSTORE_PATH\"))\n            storePassword = System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias = System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword = System.getenv(\"ANDROID_KEY_PASSWORD\")\n        }\n    }\n"
+                  s = s[:am.end()] + block + s[am.end():]
+              dm = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', s)
+              if not dm: sys.exit("Could not find defaultConfig block.")
+              b = dm.group(1)
+              if not re.search(r'(?m)^\s*versionCode\s*=\s*\d+', b):
+                  sys.exit("No numeric versionCode assignment found in defaultConfig.")
+              b = re.sub(r'(?m)^(\s*)versionCode\s*=\s*\d+\s*$', rf'\g<1>versionCode = {version_code}', b, count=1)
+              b = re.sub(r'(?m)^(\s*)versionName\s*=\s*"[^"]*"\s*$', rf'\g<1>versionName = "1.{version_code}"', b, count=1)
+              s = s[:dm.start(1)] + b + s[dm.end(1):]
+          else:
+              sys.exit("android/app Gradle file not found (build.gradle or build.gradle.kts).")
 
-          gradle_file.write_text(text, encoding="utf-8")
-          print(f"Release signing configured; versionCode={version_code}; app ID unchanged.")
+          p.write_text(s, encoding="utf-8")
+          print(f"Permanent release signing configured; versionCode={version_code}; applicationId unchanged.")
           PY
 
       - name: Build signed release APK (retry transient repository errors)
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/stock-analyse-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
         run: |
           set -euo pipefail
           cd android
           chmod +x gradlew
-
           for attempt in 1 2 3; do
             echo "Gradle release build attempt ${attempt}/3"
             if ./gradlew --no-daemon --stacktrace assembleRelease; then
               exit 0
             fi
-
             if [ "$attempt" -lt 3 ]; then
-              echo "Build failed. Waiting 60 seconds before retrying transient dependency downloads..."
+              echo "Build failed. Waiting 60 seconds before retrying..."
               sleep 60
             fi
           done
-
-          echo "::error::Release build failed after 3 attempts. Open the Gradle error above for the exact cause."
+          echo "::error::Release build failed after 3 attempts."
           exit 1
 
       - name: Verify signed APK output and package identity
@@ -246,22 +282,18 @@ jobs:
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           test -x "$AAPT"
-
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-verification.txt
           grep -Eq "certificate SHA-256 digest:" apksigner-verification.txt
-          PACKAGE="$($AAPT dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+          PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
           if [ "$PACKAGE" != "com.mystocks.app" ]; then
             echo "::error::Unexpected APK package name: ${PACKAGE:-missing}"
             exit 1
           fi
-
-          echo "Verified signed release APK: $APK"
-          echo "Package identity: $PACKAGE"
+          echo "Verified signed release APK. Package identity: $PACKAGE"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
