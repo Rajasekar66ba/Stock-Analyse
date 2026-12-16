@@ -100,7 +100,9 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 </section>
 <div id="sh"><div class="sheet" id="shc"></div></div>
 <div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
-<label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea><button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
+<label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea>
+<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:4px 0">Checking this device…</p><textarea class="in" id="fcmTokenField" rows="3" readonly placeholder="FCM device token appears here after Android registration"></textarea><div class="two"><button class="sec" id="refreshFcmToken" type="button">Refresh / retry registration</button><button class="go" id="copyFcmToken" type="button">Copy FCM token</button></div><p class="note" id="pushWorkerStatus" style="margin:4px 0 0">Push service status not checked.</p><p class="note" style="margin:4px 0 0">Keep this token private. Copy it only into your own PowerShell test.</p></div>
+<button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
 <div id="ad"><div class="sheet"><b style="font-size:18px">Add a stock I bought</b>
 <label for="am">Market</label><select class="in" id="am"><option value="in">India (NSE)</option><option value="us">US (NASDAQ / NYSE)</option></select><label for="as">Symbol</label><input class="in" id="as" placeholder="e.g. TATAMOTORS or AAPL" autocapitalize="characters" autocomplete="off">
 <div class="two"><div><label for="aq">Quantity</label><input class="in" id="aq" type="number" inputmode="decimal" min="1"></div><div><label for="ab">Buy price (₹)</label><input class="in" id="ab" type="number" inputmode="decimal" step="0.01"></div></div>
@@ -109,21 +111,106 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <div class="err" id="aerr"></div><button class="go" id="adok">Add to portfolio</button><button class="sec" id="adcl">Cancel</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
-/* Firebase Cloud Messaging client: registers this Android installation for push.
-   A trusted server must still evaluate signals and send FCM messages. */
+/* Firebase Cloud Messaging client:
+   Registers this Android installation for push. Server-side signal generation
+   is intentionally separate and must use validated market data. */
+const STOCK_PUSH_URL='https://stock-analyse-push.rajasekar66ba.workers.dev';
+function renderStockPushSettings(message){
+ const status=$('pushTokenStatus'),field=$('fcmTokenField');
+ if(!status||!field)return;
+ const token=localStorage.getItem('stock_fcm_token')||'';
+ const registered=localStorage.getItem('stock_fcm_server_registered_at');
+ const error=localStorage.getItem('stock_fcm_server_registration_error');
+ field.value=token;
+ if(message){status.textContent=message;return;}
+ if(!window.Capacitor||!(window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){
+  status.textContent='FCM registration is available in the installed Android app.';
+ }else if(!token){
+  status.textContent='No FCM token saved on this device yet. Tap Refresh / retry registration.';
+ }else if(error){
+  status.textContent='Token exists on this device, but server registration needs retry: '+error;
+ }else if(registered){
+  status.textContent='FCM token saved and registered with push server at '+new Date(Number(registered)).toLocaleString()+'.';
+ }else{
+  status.textContent='FCM token saved on this device; waiting for push-server registration confirmation.';
+ }
+}
+async function checkStockPushWorker(){
+ const out=$('pushWorkerStatus');if(!out)return;
+ try{
+  const r=await fetch(STOCK_PUSH_URL+'/health',{cache:'no-store'});
+  const d=await r.json();
+  if(!r.ok||!d.ok)throw Error('HTTP '+r.status);
+  out.textContent='Push service reachable · '+(d.mode||'status available')+' · trading signals '+(d.tradingSignalsEnabled?'enabled':'not enabled on server');
+ }catch(e){out.textContent='Could not reach push service: '+String(e&&e.message||e);}
+}
+async function copyStockFcmToken(){
+ const token=localStorage.getItem('stock_fcm_token')||'';
+ const field=$('fcmTokenField');
+ if(!token){renderStockPushSettings('No FCM token is available yet. Tap Refresh / retry registration and allow notifications.');return;}
+ field.value=token;
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(token);
+  }else{
+   field.focus();field.select();
+   if(!document.execCommand('copy'))throw Error('Clipboard copy was blocked');
+  }
+  renderStockPushSettings('FCM token copied. Paste it only into your own PowerShell test command.');
+ }catch(e){
+  field.focus();field.select();
+  renderStockPushSettings('Automatic copy was blocked. The token is selected in the box; use Copy from your phone keyboard.');
+ }
+}
+async function refreshStockFcmToken(){
+ const cap=window.Capacitor,Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications;
+ if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform())){
+  renderStockPushSettings('Open Settings inside the installed Android APK to register an FCM token.');
+  return;
+ }
+ try{
+  renderStockPushSettings('Checking Android notification permission…');
+  let permission=await Push.checkPermissions();
+  if(permission.receive!=='granted')permission=await Push.requestPermissions();
+  if(permission.receive!=='granted'){
+   renderStockPushSettings('Notification permission is not granted. Enable notifications for Stock Analyse in Android Settings.');
+   return;
+  }
+  try{
+   await Push.createChannel({
+    id:'stock_trade_alerts',
+    name:'Stock Trade Alerts',
+    description:'Stock Analyse test notifications and reviewed trading alerts',
+    importance:5,
+    visibility:1,
+    vibration:true,
+    lights:true
+   });
+  }catch(channelError){console.warn('Notification channel setup:',channelError);}
+  renderStockPushSettings('Requesting FCM registration from Android…');
+  await Push.register();
+  setTimeout(()=>renderStockPushSettings(),1500);
+  setTimeout(()=>renderStockPushSettings(),5000);
+ }catch(e){
+  renderStockPushSettings('FCM registration failed: '+String(e&&e.message||e));
+ }
+}
 async function setupStockPush(){
  try{
   const cap=window.Capacitor;
   const Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications;
-  if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform()))return;
+  if(!Push||!(cap.isNativePlatform&&cap.isNativePlatform())){
+   renderStockPushSettings();
+   return;
+  }
   Push.addListener('registration',async token=>{
    if(!token||!token.value)return;
    localStorage.setItem('stock_fcm_token',token.value);
    localStorage.setItem('stock_fcm_registered_at',String(Date.now()));
-   // Register this installation with the trusted Cloudflare Worker.
-   // The Worker stores only a hash-keyed device token in the DEVICE_TOKENS KV namespace.
+   localStorage.removeItem('stock_fcm_server_registration_error');
+   renderStockPushSettings('FCM token received. Registering this device with Stock Analyse push server…');
    try{
-    const response=await fetch('https://stock-analyse-push.rajasekar66ba.workers.dev/register',{
+    const response=await fetch(STOCK_PUSH_URL+'/register',{
      method:'POST',
      headers:{'Content-Type':'application/json'},
      body:JSON.stringify({token:token.value})
@@ -132,27 +219,58 @@ async function setupStockPush(){
     if(!response.ok||!result.ok)throw Error(result.error||('HTTP '+response.status));
     localStorage.setItem('stock_fcm_server_registered_at',String(Date.now()));
     localStorage.removeItem('stock_fcm_server_registration_error');
-    console.info('Stock Analyse push device registered with notification service.');
+    console.info('Stock Analyse push device registered.');
+    renderStockPushSettings('FCM token successfully registered with the push server.');
    }catch(error){
     localStorage.setItem('stock_fcm_server_registration_error',String(error&&error.message||error));
-    console.warn('Push token saved locally but server registration failed; it will retry next time the app registers.',error);
+    console.warn('Push token saved locally but server registration failed.',error);
+    renderStockPushSettings('FCM token exists, but push-server registration failed. Tap Refresh / retry registration.');
    }
   });
-  Push.addListener('registrationError',err=>{console.warn('FCM registration failed',err);});
+  Push.addListener('registrationError',err=>{
+   localStorage.setItem('stock_fcm_registration_error',String(err&&err.error||err&&err.message||'FCM registration failed'));
+   renderStockPushSettings('Android could not register for FCM: '+String(err&&err.error||err&&err.message||'unknown error'));
+   console.warn('FCM registration failed',err);
+  });
   Push.addListener('pushNotificationReceived',notification=>{
    const title=notification&&notification.title||'Stock Analyse alert';
-   const body=notification&&notification.body||'A trading alert is available.';
-   try{NOTE.unshift(title+': '+body);NOTE=NOTE.slice(0,6);ls('nt',JSON.stringify(NOTE));}catch(e){}
+   const body=notification&&notification.body||'A Stock Analyse notification was received.';
+   try{NOTE.unshift(title+': '+body);NOTE=NOTE.slice(0,6);ls('nt',JSON.stringify(NOTE));if(typeof drawPF==='function')drawPF();}catch(e){}
    try{if(navigator.vibrate)navigator.vibrate([180,80,180]);}catch(e){}
   });
   Push.addListener('pushNotificationActionPerformed',action=>{
    const data=action&&action.notification&&action.notification.data||{};
-   if(data.symbol){try{if(S.u==='ts'||S.u==='steve'){$('tss').value=String(data.symbol).replace(/[^A-Z0-9&.-]/gi,'').toUpperCase();}}catch(e){}}
+   const symbol=String(data.symbol||'').replace(/[^A-Z0-9&.-]/gi,'').toUpperCase();
+   if(symbol){
+    try{
+     S.u=(data.strategy==='steve'?'steve':'ts');ls('u',S.u);drawAll();
+     if(S.u==='steve')$('tss').value=symbol;
+     else $('tss').value=symbol;
+    }catch(e){}
+   }
   });
   let permission=await Push.checkPermissions();
   if(permission.receive!=='granted')permission=await Push.requestPermissions();
-  if(permission.receive==='granted')await Push.register();
- }catch(e){console.warn('Push notifications unavailable',e);}
+  if(permission.receive==='granted'){
+   try{
+    await Push.createChannel({
+     id:'stock_trade_alerts',
+     name:'Stock Trade Alerts',
+     description:'Stock Analyse test notifications and reviewed trading alerts',
+     importance:5,
+     visibility:1,
+     vibration:true,
+     lights:true
+    });
+   }catch(channelError){console.warn('Notification channel setup:',channelError);}
+   await Push.register();
+  }else{
+   renderStockPushSettings('Android notification permission was not granted. Enable it in Android Settings.');
+  }
+ }catch(e){
+  console.warn('Push notifications unavailable',e);
+  renderStockPushSettings('Push notification setup failed: '+String(e&&e.message||e));
+ }
 }
 const IDX=[['^NSEI','NIFTY 50','in'],['^BSESN','SENSEX','in'],['^NSEBANK','BANK NIFTY','in'],['^CNXIT','NIFTY IT','in'],['^GSPC','S&P 500','us'],['^IXIC','NASDAQ','us'],['^DJI','DOW','us']];
 const DEFUS='AAPL,MSFT,GOOGL,AMZN,NVDA,META,TSLA,BRK-B,JPM,V,UNH,XOM,JNJ,WMT,PG,MA,HD,AVGO,COST,NFLX,AMD,ADBE,CRM,KO,PEP,DIS,INTC,BA,PYPL,UBER';
@@ -337,7 +455,7 @@ $('list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.s);if
 $('chips').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;S.lim=50;draw()}};
 $('q').oninput=e=>{S.q=e.target.value.trim().toUpperCase();S.lim=50;draw();clearTimeout(kt);kt=setTimeout(poll,600)};
 $('sh').onclick=e=>{if(e.target.id==='sh')$('sh').classList.remove('on')};
-$('go').onclick=scan;$('gear').onclick=()=>$('set').classList.add('on');
+$('go').onclick=scan;$('gear').onclick=()=>{$('set').classList.add('on');renderStockPushSettings();checkStockPushWorker()};$('copyFcmToken').onclick=copyStockFcmToken;$('refreshFcmToken').onclick=refreshStockFcmToken;
 $('tgs').innerHTML=[10,15,20,25].map(t=>`<button class="chip ${S.tg===t?'on':''}" data-t="${t}">${t}%</button>`).join('');
 $('tgs').onclick=e=>{if(e.target.dataset.t){S.tg=+e.target.dataset.t;ls('tg',S.tg);[...$('tgs').children].forEach(b=>b.classList.toggle('on',+b.dataset.t===S.tg));draw()}};
 $('ok').onclick=()=>{ls('wl',parse('wl').join(','));ls('wlu',parse('wlu').join(','));$('set').classList.remove('on');draw();poll()};
