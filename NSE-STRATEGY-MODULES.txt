@@ -1,0 +1,20 @@
+NSE strategy modules update
+
+Implemented from the requested list:
+1. Stock Scanner & Equity Selection: existing NSE EQ-series scanner retained.
+2. Bollinger Bands: 20-period, 2-standard-deviation bands; upper/lower breakouts and %B displayed.
+3. Momentum / RSI / Moving Average: existing EMA 9/20/50/200, RSI 14, MACD, Supertrend, ATR, VWAP retained and displayed.
+4. Fibonacci Retracement: rolling 120-candle swing anchors, 38.2%, 50%, 61.8%, 78.6% levels and 1.272/1.618 extensions displayed. These are reference zones, not automatic trade orders.
+5. RSI Divergence: confirmed 3-bar swing pivots; bullish/bearish price-RSI divergence displayed.
+6. Price Action + Volume: 20-bar breakout/breakdown, 1.5x relative volume and close-location confirmation.
+7. Swing Trading: existing daily-candle + weekly/daily trend logic retained.
+8. Sentiment Indicators: 24-hour broad headline sentiment from existing cached news; minimum event/publisher coverage required. Direct stock mentions are counted.
+9. Volume + Open Interest: price/volume ratio displayed. Verified NSE F&O OI is unavailable in current data provider and is explicitly not scored.
+
+Safety / validation notes:
+- Advanced indicators are labelled as confluence, not separately backtested probabilities.
+- A setup is blocked when at least two computed advanced confirmations directly oppose the core signal.
+- A missed entry beyond its entry zone is blocked; app will say do not chase.
+- Broad market sentiment adds caution only; it is not treated as proof of stock-specific impact.
+- Current Yahoo Finance chart endpoints are unofficial and can be delayed/incomplete. This remains a prototype until an appropriately licensed/verified market-data feed and F&O OI feed are configured.
+- No automated real-money orders are sent. Paper trading only.
