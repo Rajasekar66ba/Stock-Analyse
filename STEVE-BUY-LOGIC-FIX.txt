@@ -1,0 +1,24 @@
+STEVE BUY-ZONE CONSISTENCY FIX
+
+Why Steve showed no BUY label:
+- The previous UI explicitly converted every bullish Steve result into the label "DELIVERY WATCH".
+- Steve also used a separate strict 5-year Tony historical validation, while the All tab's Buy Zone used a different 250-session rolling screen. Their counts were not directly comparable.
+- The previous Steve prefilter also required average traded value of at least Rs 2 crore, versus the common All/analysis liquidity floor of Rs 10 lakh.
+
+What changed:
+1. Steve now uses the same 2-year daily metric engine and cross-sectional relative ranking as the All tab's BUY-zone verdict.
+2. The common liquidity floor is used to avoid excluding candidates only because of the old Rs 2 crore prefilter.
+3. Steve then applies its additional daily technical report and stock-specific 5-year historical validation.
+4. Labels are explicit:
+   - BUY · ENTRY CONFIRMED: shared All BUY-zone passes + Steve historical validation passes + entry trigger confirmed.
+   - BUY ZONE · WAIT FOR ENTRY: both validations pass, but the trigger is not confirmed yet.
+   - BUY ZONE · STEVE CHECK PENDING: All BUY-zone passes, but the stricter Steve checks have not passed; this is not an actionable BUY.
+   - WAIT / AVOID / MISSED · DO NOT CHASE: clear non-buy states.
+5. Steve now displays filter chips and counts for BUY, BUY ZONE, pending, WAIT, AVOID, and MISSED.
+6. The existing background sync still accepts only strictly validated bullish long plans; pending candidates are not uploaded as actionable plans.
+
+Important:
+- This does not force 25 BUY signals. A genuine scan may return zero actionable BUYs.
+- The Steve screen is still a delivery-style technical screen, not official NSE deliverable quantity/percentage data.
+- Market data uses the app's existing Yahoo Finance endpoints and may be delayed or unavailable.
+- No broker orders are placed. Check entries and prices with the broker before making decisions.
