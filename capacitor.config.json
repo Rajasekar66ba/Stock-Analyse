@@ -1,1 +1,16 @@
-{"appId":"com.mystocks.app","appName":"My Stocks","webDir":"www","plugins":{"CapacitorHttp":{"enabled":true}}}
+{
+  "appId": "com.mystocks.app",
+  "appName": "My Stocks",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert",
+        "sound"
+      ]
+    }
+  }
+}
