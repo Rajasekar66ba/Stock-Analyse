@@ -18,3 +18,11 @@ Safety / validation notes:
 - Broad market sentiment adds caution only; it is not treated as proof of stock-specific impact.
 - Current Yahoo Finance chart endpoints are unofficial and can be delayed/incomplete. This remains a prototype until an appropriately licensed/verified market-data feed and F&O OI feed are configured.
 - No automated real-money orders are sent. Paper trading only.
+
+
+Background notification integration:
+- The Cloudflare Worker monitors only app-submitted candidates that pass the current core historical validation.
+- The advanced Bollinger / Fibonacci / divergence / sentiment modules remain confluence context; they are not independently included in the win-rate calculation.
+- Worker alerts are price-level milestones only (trigger, missed zone, stop, targets). They do not generate a new whole-market scan while the app is closed, and do not place orders.
+- Short-side alerts remain disabled until a separate historical short-side test is implemented and reviewed.
+See cloudflare/BACKGROUND-MONITOR-SETUP.txt for deployment instructions.
