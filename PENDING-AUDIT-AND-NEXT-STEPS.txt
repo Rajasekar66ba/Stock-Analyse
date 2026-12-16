@@ -14,18 +14,35 @@ COMPLETED IN THIS PACKAGE
 - GitHub Actions workflow retained from latest successful release build configuration; no npm cache dependency is required.
 - Persistent release signing uses GitHub Secrets and increasing GitHub run-number versionCode.
 
-IMPORTANT LIMITATIONS — NOT CLAIMED AS COMPLETE
-- The deployed Cloudflare Worker shown in the earlier setup is currently push-only: it registers device tokens and sends explicitly requested test alerts. Its scheduled handler only records a heartbeat; it does not scan markets or generate BUY/SELL alerts.
-- Therefore this APK can receive FCM notifications when the Worker sends them, but automated background Tony/Steve BUY/SELL alerts are NOT active yet.
-- A validated market-data provider, server-side signal calculation, exchange calendars, stale-data safeguards, alert deduplication and scheduled Worker job still need implementation and testing before automated alerts can be safely enabled.
-- Browser/news notifications are not a substitute for native FCM push.
-- FCM delivery still depends on Android notification permission, device/network state and battery/background restrictions.
+BACKGROUND ALERTS — IMPLEMENTED IN THIS UPDATE
+- Added Cloudflare Worker endpoints: /sync-plans, /clear-plans, /monitor-status, plus the existing /register and /test-alert.
+- App automatically uploads eligible Tony/Steve plans after a completed scan and offers manual Sync / Clear controls in Settings.
+- Worker rotates through up to three plans per one-minute Cron tick; it monitors entry trigger, missed entry, stop, Target 1, Target 2 and Target 3 levels.
+- Duplicate-event suppression is stored per device in the HEALTH KV record.
+- Stale/missing Yahoo quotes fail closed; notifications clearly identify Yahoo as an unofficial sampled quote and instruct the user to verify with the broker/NSE.
+- Only bullish/long plans that pass the app's current core backtest/evidence gate are accepted. Short-side validation is incomplete and short-entry alerts are intentionally disabled.
+- The Worker does not rescan the entire NSE universe while the app is closed. New candidates require a fresh Tony/Steve scan in the app, after which the Worker monitors submitted plans in the background.
+- The Worker does not place real orders. F&O open interest and verified delivery percentage remain unavailable.
 
-AFTER BUILD / INSTALL
-1. Build this ZIP with the existing GitHub Actions workflow.
-2. Install the new APK. One-time uninstall may be required if the installed app uses a different signing certificate.
-3. Open Settings (gear) inside the Android app.
-4. Tap Refresh / retry registration. Allow notifications if Android asks.
-5. Confirm FCM token and push-server registration status are shown.
-6. Tap Copy FCM token. Use the token only in your own PowerShell /test-alert command. Do not share it.
-7. A successful FCM test message confirms delivery only; it does not mean automated trading alerts are active.
+STILL REQUIRED IN THE USER'S CLOUDFLARE DASHBOARD
+- Replace stock-analyse-push Worker code with cloudflare/stock-analyse-push-worker.js.
+- Retain existing DEVICE_TOKENS and HEALTH KV bindings and ADMIN_SECRET / FIREBASE_SERVICE_ACCOUNT_JSON secrets.
+- Add Cron Trigger: * 3-10 * * 1-5 (UTC). The Worker filters actual checks to 09:20–15:20 India weekdays.
+- Build/install the new APK so the app has plan-sync UI and logic.
+See cloudflare/BACKGROUND-MONITOR-SETUP.txt for exact steps.
+
+DEPLOYMENT SEQUENCE
+1. Cloudflare > Workers & Pages > stock-analyse-push > Edit code.
+2. Replace the complete Worker source with cloudflare/stock-analyse-push-worker.js and Save & Deploy.
+3. Keep DEVICE_TOKENS and HEALTH KV bindings and the two existing secrets unchanged.
+4. Settings > Triggers > Cron Triggers: add * 3-10 * * 1-5 (UTC).
+5. Commit the updated Android project and wait for GitHub Actions Build Android Release APK to succeed.
+6. Install the new APK update. Existing permanent release signing should allow in-place update.
+7. Open Tony > Scan Top 25 NSE stocks and/or Steve > Scan NSE Delivery Top 25. Wait for completion.
+8. Open Settings > Background Tony / Steve alerts. Confirm plans synced; tap Sync validated plans if needed.
+9. During the next NSE weekday market window, Settings status should show Cron trigger has run and a last price-check time.
+10. Use Clear monitors to stop all uploaded candidate plans for this device.
+
+A successful test FCM message confirms delivery only. Background price-level monitoring requires
+both the deployed Worker code and the Cron Trigger, plus at least one eligible plan synced from
+the app. No new full-NSE scan is created while the app is closed.
