@@ -241,6 +241,16 @@ jobs:
                   if not am: sys.exit("Could not find android { } block.")
                   block = "\n    signingConfigs {\n        create(\"release\") {\n            storeFile = file(System.getenv(\"ANDROID_KEYSTORE_PATH\"))\n            storePassword = System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias = System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword = System.getenv(\"ANDROID_KEY_PASSWORD\")\n        }\n    }\n"
                   s = s[:am.end()] + block + s[am.end():]
+              # Ensure release build type uses the persistent release signing key.
+              bm = re.search(r'(?m)^\s*buildTypes\s*\{', s)
+              if not bm: sys.exit("Could not find buildTypes block in Kotlin Gradle file.")
+              rm = re.search(r'(?m)^\s*(?:getByName\("release"\)|create\("release"\)|release)\s*\{', s[bm.end():])
+              if not rm: sys.exit("Could not find release build type in Kotlin Gradle file.")
+              start = bm.end() + rm.end()
+              end = s.find("\n        }", start)
+              if end < 0: sys.exit("Could not find end of Kotlin release build type.")
+              if "signingConfig" not in s[start:end]:
+                  s = s[:start] + "\n            signingConfig = signingConfigs.getByName(\"release\")" + s[start:]
               dm = re.search(r'(?s)defaultConfig\s*\{(.*?)\n\s*\}', s)
               if not dm: sys.exit("Could not find defaultConfig block.")
               b = dm.group(1)
