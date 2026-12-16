@@ -74,3 +74,11 @@ FIREBASE CLOUD MESSAGING CLIENT SETUP
 - IMPORTANT: This ZIP includes the Android push-registration client only. It does NOT yet include a deployed, trusted market-monitoring backend. Therefore it cannot independently generate BUY/SELL alerts while the app is closed. A server-side service must fetch/validate market data, apply Tony/Steve rules, enforce market hours and stale-data guards, and send FCM messages using Firebase Admin credentials. Never place service-account credentials in the app or repository.
 - Android 13+ requires notification permission. Users must allow notifications and disable restrictive battery/background limits where applicable. Delivery is subject to Android/OEM and network policies.
 - A push message is an alert to review, not an instruction or guaranteed profitable trade.
+
+
+NSE strategy module update (16 Dec 2026)
+- Added 20-period Bollinger Bands (2 standard deviations), rolling Fibonacci retracement/extension context, confirmed-pivot RSI divergence, and 20-bar price/volume breakout/breakdown checks to Tony/Steve reports.
+- Added a 24-hour broad news sentiment context using the app's existing multi-source headline cache. Headlines are not a company-specific forecast; direct symbol/company mentions are counted separately.
+- Existing momentum, RSI, EMA, MACD, Supertrend, ATR, VWAP, NSE EQ scanner, and daily swing logic remain.
+- Missing verified NSE F&O open-interest/delivery percentage data is shown as unavailable and is not fabricated or scored. A licensed/verified feed is required to activate it.
+- The new confluence modules are not included in historical hit-rate calculations. Do not interpret these indicators as independently backtested or as a promise of returns.
