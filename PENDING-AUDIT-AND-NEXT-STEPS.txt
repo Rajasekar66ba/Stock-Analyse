@@ -1,0 +1,31 @@
+STOCK ANALYSE — LATEST ZIP AUDIT (16 Dec 2026)
+
+COMPLETED IN THIS PACKAGE
+- Existing Portfolio, Picks, Watchlist, All, Tony, Steve and World tabs retained.
+- Root index.html and www/index.html kept identical.
+- Global multi-source trade/news feed retained: GDELT, Google News, BBC, CNBC and MarketWatch.
+- Per-source HTTP 429 cooldown retained (GDELT 30 min; other feeds 10 min), local cache and 15-minute collection throttle retained.
+- Capacitor Android app ID remains com.mystocks.app.
+- FCM device registration to the deployed Cloudflare Worker remains enabled.
+- Added Settings UI to show FCM token and registration state, refresh/retry registration and copy the token without USB debugging.
+- Added Android notification channel stock_trade_alerts to match the Cloudflare FCM payload.
+- Enabled foreground alert/sound presentation in Capacitor config.
+- Added push-service /health status check in Settings.
+- GitHub Actions workflow retained from latest successful release build configuration; no npm cache dependency is required.
+- Persistent release signing uses GitHub Secrets and increasing GitHub run-number versionCode.
+
+IMPORTANT LIMITATIONS — NOT CLAIMED AS COMPLETE
+- The deployed Cloudflare Worker shown in the earlier setup is currently push-only: it registers device tokens and sends explicitly requested test alerts. Its scheduled handler only records a heartbeat; it does not scan markets or generate BUY/SELL alerts.
+- Therefore this APK can receive FCM notifications when the Worker sends them, but automated background Tony/Steve BUY/SELL alerts are NOT active yet.
+- A validated market-data provider, server-side signal calculation, exchange calendars, stale-data safeguards, alert deduplication and scheduled Worker job still need implementation and testing before automated alerts can be safely enabled.
+- Browser/news notifications are not a substitute for native FCM push.
+- FCM delivery still depends on Android notification permission, device/network state and battery/background restrictions.
+
+AFTER BUILD / INSTALL
+1. Build this ZIP with the existing GitHub Actions workflow.
+2. Install the new APK. One-time uninstall may be required if the installed app uses a different signing certificate.
+3. Open Settings (gear) inside the Android app.
+4. Tap Refresh / retry registration. Allow notifications if Android asks.
+5. Confirm FCM token and push-server registration status are shown.
+6. Tap Copy FCM token. Use the token only in your own PowerShell /test-alert command. Do not share it.
+7. A successful FCM test message confirms delivery only; it does not mean automated trading alerts are active.
