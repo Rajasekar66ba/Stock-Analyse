@@ -41,7 +41,7 @@ MULTI-SOURCE GLOBAL NEWS INTELLIGENCE
 - Google News search RSS
 - BBC Business RSS
 - CNBC World RSS
-- Yahoo Finance RSS
+- MarketWatch RSS
 
 The app requests feeds independently and in parallel. One provider's HTTP 429,
 timeout, or outage does not stop other feeds. Results are cached locally with
@@ -64,9 +64,11 @@ TRADING ASSISTANT SEPARATION
 
 
 FIREBASE CLOUD MESSAGING CLIENT SETUP
-- google-services.json is expected at the repository root and is copied to android/app during CI.
+- google-services.json may be stored at the repository root or at android/app/google-services.json; the workflow preserves/restores either location during CI.
 - @capacitor/push-notifications is installed and Android registers for FCM after notification permission is granted.
 - After FCM registration, the app POSTs { token } to https://stock-analyse-push.rajasekar66ba.workers.dev/register. The Worker should respond with JSON { ok: true, registered: true } and allow the app origin via CORS.
+- Settings now shows FCM registration status, provides Refresh / retry registration, and copies the current token without USB debugging.
+- The app creates the `stock_trade_alerts` Android notification channel used by the Worker and enables foreground alert/sound presentation.
 - The app records server registration success/failure locally and attempts registration again whenever Android issues a new FCM registration token.
 - FCM tokens are stored locally on the device. Do not publish tokens or send them to an untrusted endpoint.
 - IMPORTANT: This ZIP includes the Android push-registration client only. It does NOT yet include a deployed, trusted market-monitoring backend. Therefore it cannot independently generate BUY/SELL alerts while the app is closed. A server-side service must fetch/validate market data, apply Tony/Steve rules, enforce market hours and stale-data guards, and send FCM messages using Firebase Admin credentials. Never place service-account credentials in the app or repository.
