@@ -71,7 +71,7 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <header><div class="top"><div><h1>My Stocks</h1><span id="lv">Starting…</span></div><button class="ib" id="gear" aria-label="Settings">⚙</button></div></header>
 <main>
 <div class="ixs" id="ix"></div>
-<section id="pfv"><div id="sum"></div><div id="nb"></div><div class="panel" id="advp"><b style="font-size:17px">Personal advisor</b><p class="note" style="padding:4px 0">Reviews each Indian holding with fresh daily data and your own stop-loss: hold, add, book profit or sell. You make the final decision.</p><button class="go" id="advRun">Review my holdings: hold, add or sell?</button><div id="advOut"></div></div><div id="hl"></div>
+<section id="pfv"><div id="sum"></div><div id="nb"></div><div class="panel" id="advp"><b style="font-size:17px">Personal advisor</b><p class="note" style="padding:4px 0">Reviews each Indian holding with fresh daily data and your own stop-loss: hold, add, book profit or sell. You make the final decision.</p><button class="go" id="advRun">Review my holdings: hold, add or sell?</button><div id="advSync" class="note"></div><div id="advOut"></div><div id="advScore"></div></div><div id="hl"></div>
 <p class="note">Signals use your buy price, your target and stop-loss, the live price and past-price trend (200-day average, momentum, RSI). They are rules, not predictions or guaranteed advice, so you make the final call. Prices come from Yahoo Finance and can lag a few minutes.</p></section>
 <section id="pkv" class="hide"><div class="panel"><div id="pkst" style="font-weight:800"></div><div style="height:9px;background:var(--rb);border:2px solid var(--bd);border-radius:9px;margin:8px 0;overflow:hidden"><div id="pkbar" style="height:100%;background:var(--y);width:0;transition:width .3s"></div></div><div class="chips" id="pkch" style="padding-top:2px"></div><input id="pkq" type="search" placeholder="Search a stock or company"></div><div id="pklist"></div>
 <p class="note">BUY appears only when the stock's own past results back the setup. The chance shown is a historical estimate, not a promise. Covers the Nifty 500 plus your watchlist and holdings. Tap a stock for the full report.</p></section>
@@ -364,7 +364,7 @@ const rc=(n,c)=>c+Number(n).toLocaleString(c==='$'?'en-US':'en-IN',{maximumFract
 const rk=(n,k)=>rc(n,CU(k)),rkg=(n,k)=>rcg(n,CU(k));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rsg=n=>(n>=0?'+':'-')+rs(Math.abs(n));
-const saveH=()=>ls('hold',JSON.stringify(HOLD));
+const saveH=()=>{ls('hold',JSON.stringify(HOLD));try{scheduleHoldSync()}catch(e){}};
 const IST=()=>new Date(Date.now()+19800000);
 function mktIN(){const d=IST(),w=d.getUTCDay(),m=d.getUTCHours()*60+d.getUTCMinutes();return w>0&&w<6&&m>=555&&m<=930}
 function mktUS(){const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()),g=t=>f.find(x=>x.type===t).value,m=(+g('hour')%24)*60+ +g('minute');return !['Sat','Sun'].includes(g('weekday'))&&m>=570&&m<960}
@@ -494,7 +494,7 @@ function verdict(x){const US=NSY(x.s),pen=x.last<(US?5:20),low=x.liq<(US?5e6:1e6
  x.src=[tn?'Tony':null,sv?'Steve':null].filter(Boolean);x.pen=pen;
  x.valid=!!((tn&&qg2(POOLS.tony,x.ev&&x.ev.tony))||(sv&&qg2(POOLS.steve,x.ev&&x.ev.steve)));
  const active=!!(nw&&(tn||sv)&&x.trend&&!pen&&!low);
- x.v=bad?'avoid':active?(x.valid?'buy':'pend'):'wait';
+ x.v=bad?'avoid':active?(x.valid?'buy':'pend'):'wait';{const P2=tn?POOLS.tony:POOLS.steve,e2=tn?(x.ev&&x.ev.tony):(x.ev&&x.ev.steve);x.pcode=(x.v==='pend')?(!P2.ready?'pool_na':P2.mean<0?'pool_neg':P2.mean<.05?'pool_small':(!e2||e2.n<6)?'stock_few':'stock_weak'):''}
  w.push(x.trend?'Price is above its 200-day average':'Price is below its 200-day average');w.push((x.mom>=0?'Up ':'Down ')+p(Math.abs(x.mom))+' in the last 6 months');
  if(!nw)w.push('Saved before the new rules existed: scan again to update this stock.');
  else{w.push(tn?'Tony swing rule is ACTIVE today (trend, momentum, RSI, MACD, Supertrend, volume agree)':'Tony swing rule is not active today');w.push(sv?'Steve delivery rule is ACTIVE today (long-term trend, strength near highs, breakout or pullback)':'Steve delivery rule is not active today');
@@ -509,7 +509,7 @@ const pxs=x=>x.last?CU(x.s)+x.last.toFixed(x.last<100||NSY(x.s)?2:0):'–';
 function allStatusLine(a,PT,PS){if(busy||(S.u!=='all'&&S.u!=='my'))return;const us=S.m==='us',U=S.u==='my'?myList():J(us?'uniu':'uni2',[]);if(!U.length)return;
  let an=0,nw=0,nd=0,rest=0;U.forEach(s=>{if(MX[s])an++;else if(ER[s]&&ER[s].r==='new')nw++;else if(ER[s])nd++;else rest++});
  const ev=k=>{const P=k==='t'?PT:PS;return P.ready?(RX(P.mean)+' avg over '+P.n+' trades'):'not measured yet'};
- $('st').innerHTML='<b>'+U.length+'</b> listed · <b>'+an+'</b> analysed · '+nw+' too new (under about 14 months of prices) · '+nd+' no price data · '+rest+' not scanned yet.<br>Buy zone = a Tony or Steve rule is active today AND has a positive measured edge. Pending = a rule is active but the evidence is not strong enough. Tony rule: '+ev('t')+'. Steve rule: '+ev('s')+'.'}
+ $('st').innerHTML='<b>'+U.length+'</b> listed · <b>'+an+'</b> analysed · '+nw+' too new (under about 14 months of prices) · '+nd+' no price data · '+rest+' not scanned yet.<br>Buy zone = a Tony or Steve rule is active today AND has a positive measured edge. Pending = a rule is active but the evidence is not strong enough. Tony rule: '+ev('t')+'. Steve rule: '+ev('s')+'.'+pendTxt(a.filter(x=>x.v==='pend').map(x=>({st:{key:'pending'},pcode:x.pcode})))}
 function draw(){const a=rows(),cnt={all:a.length,buy:0,pend:0,wait:0,avoid:0,pen:0,ns:0,fail:0};a.forEach(x=>{if(x.ns){if(ER[x.s])cnt.fail++;else cnt.ns++;return}cnt[x.v]++;if(x.pen)cnt.pen++});allStatusLine(a,POOLS.tony,POOLS.steve);
  const F=[['all','All'],['buy','Buy zone'],['pend','Pending'],['wait','Wait'],['avoid','Avoid'],['pen','Penny'],['ns','Not scanned'],['fail','Too new / no data']];
  $('chips').innerHTML=F.map(f=>`<button class="chip ${S.f===f[0]?'on':''}" data-f="${f[0]}">${f[1]} ${cnt[f[0]]}</button>`).join('');
@@ -717,14 +717,14 @@ function evPool(kind){let n=0,s=0,q=0,w=0,k=0;const add=e=>{if(e&&e.n>0){n+=e.n;
  const m=n?s/n:0;return{n,k,mean:m,sd:n>1?Math.sqrt(Math.max(0,q/n-m*m)):1,p1:n?w/n:0,ready:n>=150&&k>=20}}
 const RX=x=>(x>=0?'+':'')+x.toFixed(2)+'R';
 function edgeGate(kind,b){const P=evPool(kind),K0=15,pt='Across '+P.k+' stocks this rule made '+P.n+' past trades, averaging '+RX(P.mean)+' per trade after costs.';
- if(!b)return{level:'pending',P,why:['The back-test could not run on this data.']};
- if(!P.ready)return{level:'pending',P,why:['The strategy has not been measured on enough stocks yet ('+P.n+' trades across '+P.k+' stocks; it needs 150 across 20). Run the scan so the app can measure it.']};
- if(P.mean<0)return{level:'fail',P,why:[pt+' That is a losing rule in the data scanned, so the app will not call it a BUY.']};
- if(P.mean<.05)return{level:'pending',P,why:[pt+' The edge is too small to trust (needs +0.05R or more).']};
- if(b.n<6)return{level:'pending',P,why:['Only '+b.n+' past setups on this stock: too few to confirm it behaves like the strategy average.']};
+ if(!b)return{level:'pending',code:'nobt',P,why:['The back-test could not run on this data.']};
+ if(!P.ready)return{level:'pending',code:'pool_na',P,why:['The strategy has not been measured on enough stocks yet ('+P.n+' trades across '+P.k+' stocks; it needs 150 across 20). Run the scan so the app can measure it.']};
+ if(P.mean<0)return{level:'fail',code:'pool_neg',P,why:[pt+' That is a losing rule in the data scanned, so the app will not call it a BUY.']};
+ if(P.mean<.05)return{level:'pending',code:'pool_small',P,why:[pt+' The edge is too small to trust (needs +0.05R or more).']};
+ if(b.n<6)return{level:'pending',code:'stock_few',P,why:['Only '+b.n+' past setups on this stock: too few to confirm it behaves like the strategy average.']};
  const m=(b.s+K0*P.mean)/(b.n+K0);
- if(m<.1)return{level:'fail',P,m,why:['This stock\'s own history ('+b.n+' setups, '+RX(b.s/b.n)+' per trade) pulls the expected result down to '+RX(m)+', below the +0.10R needed.']};
- if(b.test.n>=5&&b.test.mean<0)return{level:'fail',P,m,why:['The latest '+b.test.n+' setups on this stock lost on average ('+RX(b.test.mean)+'): the edge may have faded.']};
+ if(m<.1)return{level:'fail',code:'stock_weak',P,m,why:['This stock\'s own history ('+b.n+' setups, '+RX(b.s/b.n)+' per trade) pulls the expected result down to '+RX(m)+', below the +0.10R needed.']};
+ if(b.test.n>=5&&b.test.mean<0)return{level:'fail',code:'faded',P,m,why:['The latest '+b.test.n+' setups on this stock lost on average ('+RX(b.test.mean)+'): the edge may have faded.']};
  return{level:'valid',P,m,why:[pt+' With this stock\'s own '+b.n+' setups, the expected result is '+RX(m)+' per trade.']}}
 const STL={buy:['BUY · ENTRY CONFIRMED','buy'],zone:['BUY ZONE · WAIT FOR ENTRY','buy'],pending:['BUY ZONE · VALIDATION PENDING','hold'],wait:['WAIT','hold'],avoid:['AVOID','hold'],missed:['MISSED · DO NOT CHASE','hold'],data:['DATA UNAVAILABLE','hold']};
 const stObj=(k,d)=>({key:k,label:STL[k][0],kind:STL[k][1],detail:d});
@@ -738,7 +738,7 @@ function classifyR(R){const kind=R.kind||'tony',b=R.bt,g=b?edgeGate(kind,b):{lev
  else if(g.level==='pending')st=stObj('pending',g.why[0]);
  else st=stObj('pending',g.why[0]);
  (g.why||[]).forEach(x=>{if(!reasons.includes(x))reasons.push(x)});caution.forEach(x=>{if(!reasons.includes(x))reasons.push(x)});
- R.gate=g;R.st=st;R.vd={ok:st.key==='buy'||st.key==='zone',why:reasons};
+ R.pcode=st.key==='pending'?((why.length&&R.dir==='BULLISH'&&R.status!=='missed')?'plan':(g.level==='valid'?(caution.length?'caution':'quality'):(g.code||'nobt'))):'';R.gate=g;R.st=st;R.vd={ok:st.key==='buy'||st.key==='zone',why:reasons};
  R.cls=R.vd.ok?'BULLISH':(R.dir==='BEARISH'&&!why.length?'BEARISH':R.dir==='NEUTRAL'?'NEUTRAL':'NO TRADE');return R}
 function finish(R,X,sw,kind){R.kind=kind||(sw?'tony':'tonyI');let b=null;try{b=btSummary(X,sw,R.kind)}catch(e){}
  R.bt=b;if(b){const rec={n:b.n,s:b.s,q:b.q,w:b.w,t:Date.now()};if(R.kind==='tonyI'){EVI[R.sym]=rec;ls('evi',JSON.stringify(EVI))}else{(EVS[R.kind]=EVS[R.kind]||{})[R.sym]=rec;ls('evs',JSON.stringify(EVS))}}
@@ -883,7 +883,8 @@ async function scanTonyTop25(){
   const q2=shortlist.map(x=>x.s),results=[];let intradayErrors=0;
   const workers2=Array.from({length:3},async()=>{while(q2.length&&!TONY_FULL_STOP){const s=q2.shift();try{const R=await tonyReport(s,TS.m);const daily=dailyCandidates.find(x=>x.s===s);R.marketDaily=daily;const score=tonyCandidateScore(R)+(daily?Math.max(-10,Math.min(15,daily.score*.15)):0);results.push({s,R,score});if(R.bad&&R.bad.length)intradayErrors++;}catch(e){intradayErrors++;results.push({s,R:{sym:s,m:TS.m,sw:false,at:Date.now(),src:'Yahoo Finance',bad:['Analysis failed: '+String(e&&e.message||e)],why:[],cls:'NO TRADE'},score:-100})}analysed++;TONY_SCAN_RESULTS=results.slice().sort((a,b)=>b.score-a.score).slice(0,25);$('tsTopStatus').textContent='Intraday confirmation '+analysed+'/'+shortlist.length+' · full NSE universe '+syms.length+' · unavailable '+(errors+intradayErrors);drawTonyTop25();await sleep(300)}});
   await Promise.all(workers2);results.forEach(x=>{if(x.R&&x.R.bad&&!x.R.bad.length)classifyR(x.R);x.score=tonyCandidateScore(x.R)+(x.R.marketDaily?Math.max(-10,Math.min(15,x.R.marketDaily.score*.15)):0)});TONY_SCAN_RESULTS=results.slice().sort((a,b)=>b.score-a.score).slice(0,25);ls('tony_top25',JSON.stringify(TONY_SCAN_RESULTS));
-  $('tsTopStatus').textContent='Full NSE scan complete · '+syms.length+' EQ symbols checked · '+dailyCandidates.length+' liquid candidates · '+analysed+' intraday analysed · '+(errors+intradayErrors)+' data errors · '+new Date().toLocaleTimeString()+'.';
+  $('tsTopStatus').textContent='Full NSE scan complete · '+syms.length+' EQ symbols checked · '+dailyCandidates.length+' liquid candidates · '+analysed+' intraday analysed · '+(errors+intradayErrors)+' data errors'+pendTxt(TONY_SCAN_RESULTS.map(x=>x.R))+' · '+new Date().toLocaleTimeString()+'.';
+  ledgerAdd(TONY_SCAN_RESULTS.filter(x=>x.R&&x.R.m==='swing'),'Tony');ledgerUpdate();
   await syncBackgroundPlans();
  }catch(e){$('tsTopStatus').textContent='Full NSE scan failed: '+String(e&&e.message||e)+'. Check internet and retry.'}
  finally{TONY_SCAN_BUSY=false;$('tsTopScan').disabled=false;$('tsTopScan').textContent='Scan full NSE → Top 25';drawTonyTop25()}
@@ -953,8 +954,8 @@ async function scanSteve(){
   out.forEach(x=>{if(x.R&&!(x.R.bad&&x.R.bad.length))classifyR(x.R);x.score=sc(x.s,x.R)});
   STEVE_RESULTS=out.sort((a,b)=>b.score-a.score).slice(0,25);ls('steve_top25',JSON.stringify(STEVE_RESULTS));
   const c={};STEVE_RESULTS.forEach(x=>{const k=steveSignal(x).key;c[k]=(c[k]||0)+1});
-  $('steveStatus').textContent='Steve complete · '+head+'Top '+STEVE_RESULTS.length+': BUY '+(c.buy||0)+' · BUY ZONE '+(c.zone||0)+' · pending '+(c.pending||0)+' · WAIT '+(c.wait||0)+' · AVOID '+(c.avoid||0)+' · missed '+(c.missed||0)+' · data errors '+errors+' · '+new Date().toLocaleTimeString()+'. Strategy evidence: '+(PS.ready?RX(PS.mean)+' average per trade over '+PS.n+' past trades on '+PS.k+' stocks.':'not measured yet.');
-  drawSteve();await syncBackgroundPlans();
+  $('steveStatus').textContent='Steve complete · '+head+'Top '+STEVE_RESULTS.length+': BUY '+(c.buy||0)+' · BUY ZONE '+(c.zone||0)+' · pending '+(c.pending||0)+' · WAIT '+(c.wait||0)+' · AVOID '+(c.avoid||0)+' · missed '+(c.missed||0)+pendTxt(STEVE_RESULTS.map(x=>x.R))+' · data errors '+errors+' · '+new Date().toLocaleTimeString()+'. Strategy evidence: '+(PS.ready?RX(PS.mean)+' average per trade over '+PS.n+' past trades on '+PS.k+' stocks.':'not measured yet.');
+  drawSteve();ledgerAdd(STEVE_RESULTS,'Steve');ledgerUpdate();await syncBackgroundPlans();
  }catch(e){$('steveStatus').textContent='Steve scan failed: '+String(e&&e.message||e)}
  finally{STEVE_BUSY=false;$('steveScan').textContent='Scan NSE Delivery Top 25'}
 }
@@ -1041,6 +1042,36 @@ function drawNews(){if(!$('newsList'))return;const items=NEWS_FILTER==='all'?NEW
 async function collectGlobalNews(force=false){if(NEWS_BUSY)return;const now=Date.now();if(!force&&NEWS.length&&now-NEWS_LAST_SUCCESS<15*60*1000){$('newsStatus').textContent='Showing cached multi-source intelligence · last successful collection '+newsTime(NEWS_LAST_SUCCESS);drawNews();return}NEWS_BUSY=true;$('newsScan').disabled=true;$('newsStatus').textContent='Checking independent news feeds in parallel…';try{const results=await Promise.all(NEWS_FEEDS.map(async f=>{try{const retry=Number(NEWS_RETRY[f.id]||0);if(Date.now()<retry)throw Error('cooldown until '+new Date(retry).toLocaleTimeString());const items=await newsFetch(f);NEWS_SOURCE_STATUS[f.id]={ok:true,checkedAt:Date.now(),count:items.length,error:''};return items}catch(e){NEWS_SOURCE_STATUS[f.id]={ok:false,checkedAt:Date.now(),count:0,error:e.message};return []}}));const raw=results.flat();ls('global_news_sources',JSON.stringify(NEWS_SOURCE_STATUS));if(!raw.length){if(NEWS.length){$('newsStatus').textContent='All feeds unavailable now; showing cached headlines. '+NEWS_FEEDS.map(f=>f.name+': '+(NEWS_SOURCE_STATUS[f.id].error||'')).join(' | ');drawNews();return}throw Error('All news feeds failed. '+NEWS_FEEDS.map(f=>f.name+': '+(NEWS_SOURCE_STATUS[f.id].error||'')).join(' | '))}const merged=newsMerge(raw);if(!merged.length)throw Error('Feeds responded but no usable headlines were returned.');NEWS=merged;NEWS_LAST_SUCCESS=Date.now();ls('global_news_last_success',String(NEWS_LAST_SUCCESS));ls('global_news',JSON.stringify(NEWS));$('newsStatus').textContent='Updated '+newsTime(NEWS_LAST_SUCCESS)+' · '+raw.length+' reports · '+NEWS.length+' grouped events · '+results.filter(x=>x.length).length+'/'+NEWS_FEEDS.length+' feeds responding.';drawNews();const fresh=NEWS.filter(a=>!NEWS_SEEN.includes(a.url)),flagged=fresh.filter(a=>a.signal!=='neutral'&&a.sourceCount>=2);if(flagged.length&&'Notification'in window&&Notification.permission==='granted')flagged.slice(0,3).forEach(a=>{try{new Notification('Cross-source market '+(a.signal==='risk'?'risk':'tailwind'),{body:a.title+' · '+a.sourceCount+' publishers'})}catch(e){}});NEWS_SEEN=[...NEWS_SEEN,...NEWS.map(a=>a.url)].slice(-500);ls('global_news_seen',JSON.stringify(NEWS_SEEN))}catch(e){$('newsStatus').textContent='News collection issue: '+e.message+(NEWS.length?' · Showing saved headlines.':'');if(NEWS.length)drawNews();else $('newsList').innerHTML='<div class="news-empty">News temporarily unavailable. Other stock tools remain available.</div>'}finally{NEWS_BUSY=false;$('newsScan').disabled=false}}
 $('newsScan').addEventListener('click',()=>collectGlobalNews(true));$('newsNotify').onclick=async()=>{if(!('Notification'in window)){$('newsStatus').textContent='This browser does not support notifications.';return}const p=await Notification.requestPermission();$('newsStatus').textContent=p==='granted'?'Cross-source browser alerts enabled. Keep the app open for alerts.':'Browser notification permission was not granted.'};$('newsFilters').onclick=e=>{const b=e.target.closest('[data-nf]');if(!b)return;NEWS_FILTER=b.dataset.nf;drawNews()};if(NEWS.length){drawNews();const age=NEWS_LAST_SUCCESS?Math.max(0,Math.floor((Date.now()-NEWS_LAST_SUCCESS)/60000)):null;$('newsStatus').textContent=age===null?'Showing saved headlines. Last collection time unavailable.':'Showing '+NEWS.length+' cached events · last successful collection '+age+' minute(s) ago.'}
 setInterval(()=>{if(S.u==='news'&&!document.hidden&&!NEWS_BUSY&&Date.now()-NEWS_LAST_SUCCESS>=15*60*1000)collectGlobalNews(false)},5*60*1000);
+/* ===== Exit / sell alerts for YOUR holdings, pending-reason breakdown, and a forward-tested scorecard ===== */
+const PENDTXT={pool_na:'strategy not measured on enough stocks yet',pool_neg:'strategy is losing money in the data scanned',pool_small:'measured edge too small (under +0.05R)',stock_few:'too few past setups on the stock',stock_weak:'the stock\'s own history is weak',faded:'edge faded in recent setups',nobt:'back-test could not run',plan:'live risk/reward problem (resistance close or stop too wide)',caution:'conflicting context checks',quality:'setup quality weak'};
+function pendTxt(list){const c={};(list||[]).forEach(R=>{if(R&&R.st&&R.st.key==='pending'&&R.pcode)c[R.pcode]=(c[R.pcode]||0)+1});const k=Object.keys(c).sort((a,b)=>c[b]-c[a]);return k.length?' · Pending because: '+k.map(x=>c[x]+' '+(PENDTXT[x]||x)).join('; '):''}
+function holdingPlans(){return HOLD.filter(h=>!NSY(h.s)&&h.q>0).map(h=>{const a=advise(h),tg=h.tg/100,stop=a?a.stopP:h.bp*(1-h.sl/100);return{kind:'holding',symbol:h.s,entry:h.bp,qty:h.q,stop,target1:h.bp*(1+tg*.5),target2:h.bp*(1+tg),target3:h.bp*(1+tg*1.5)}})}
+async function syncHoldingPlans(){const el=$('advSync'),token=localStorage.getItem('stock_fcm_token')||'',plans=holdingPlans();
+ if(!token){if(el)el.textContent=plans.length?'Exit alerts are off: turn on notifications in Settings so you are warned when a holding hits its stop or target, even when the app is closed.':'';return}
+ try{const r=await fetch(STOCK_PUSH_URL+'/sync-plans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,plans,replaceHoldings:true})}),d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||('HTTP '+r.status));
+  if(plans.length&&!(d.synced>0)){if(el)el.textContent='The push server did not accept holding alerts. Deploy the updated Cloudflare worker file (cloudflare/stock-analyse-push-worker.js) to enable exit alerts.';return}
+  ls('hsync',Date.now());if(el)el.textContent=plans.length?'Exit alerts active for '+plans.length+' holding(s). During NSE hours the background monitor watches your stop-loss and targets and sends a notification (no order is placed).':'No Indian holdings to monitor.'}
+ catch(e){if(el)el.textContent='Could not sync exit alerts ('+String(e&&e.message||e)+'). Will retry.'}}
+let hsT=null;function scheduleHoldSync(){clearTimeout(hsT);hsT=setTimeout(syncHoldingPlans,1500)}
+setInterval(()=>{if(!document.hidden&&mktIN())syncHoldingPlans()},30*60*1000);setTimeout(syncHoldingPlans,5000);
+/* forward scorecard: every BUY / BUY ZONE signal the app produces is logged, then replayed on later daily candles */
+let LED=J('led',[]),LEDBUSY=false;
+function ledgerAdd(list,agent){let n=0;(list||[]).forEach(x=>{const R=x&&x.R||x;if(!R||!R.st||!(R.st.key==='buy'||R.st.key==='zone')||R.side!=='long'||!(R.trig>0)||!(R.stop>0)||(R.sw===false))return;const sym=R.sym||x.s,id=[sym,agent,dayKey()].join('|');if(LED.some(l=>l.id===id))return;LED.push({id,sym,agent,t:Date.now(),trig:R.trig,zone:R.zone,stop:R.stop,t1:R.t1,t2:R.t2,H:agent==='Steve'?40:20,state:'waiting'});n++});if(n){LED=LED.slice(-400);ls('led',JSON.stringify(LED))}}
+function replayPlan(it,X){const {o,h,l,c,t}=X,cost=(PA.cost*2+PA.slip*2)/100,Rd=it.trig-it.stop;let state='waiting',ent=0,stp=it.stop,xp=null,res=null,wait=0,open=0,eb=-1,t1=false;
+ for(let i=0;i<c.length;i++){if(t[i]*1000<=it.t)continue;
+  if(state==='waiting'){wait++;if(h[i]>=it.trig){ent=Math.max(o[i],it.trig)*(1+PA.slip/100);if(ent>it.zone){res='missed';break}state='open';eb=i}else{if(l[i]<=it.stop){res='invalidated';break}if(wait>=5){res='expired';break}continue}}
+  open++;
+  if(l[i]<=stp){xp=i>eb?Math.min(o[i],stp):stp;res=t1?'breakeven':'stop';break}
+  if(i>eb){if(!t1&&h[i]>=it.t1){t1=true;stp=ent;if(l[i]<=ent){xp=ent;res='breakeven';break}}if(h[i]>=it.t2){xp=it.t2;res='target2';break}}
+  if(open>=it.H){xp=c[i];res='timeout';break}}
+ it.state=res?'done':state;it.res=res;it.ent=ent;it.t1hit=t1;it.R=(res&&xp!=null&&ent)?(xp-ent)/Rd-cost*ent/Rd:null}
+async function ledgerUpdate(){if(LEDBUSY)return;LEDBUSY=true;try{for(const it of LED.filter(l=>l.state!=='done').slice(0,12)){try{const X=await candles(it.sym,'1y','1d');if(mktIN()&&X.t.length&&istDate(X.t[X.t.length-1])===istDate(Date.now()/1000))cut(X);replayPlan(it,X)}catch(e){}}ls('led',JSON.stringify(LED))}finally{LEDBUSY=false;renderScore()}}
+function renderScore(){const el=$('advScore');if(!el)return;const tot=LED.length,tr=LED.filter(l=>l.state==='done'&&l.R!=null),nt=LED.filter(l=>l.state==='done'&&l.R==null).length,op=LED.filter(l=>l.state!=='done').length;
+ if(!tot){el.innerHTML='<p class="note"><b>Scorecard:</b> every BUY / BUY ZONE call from a Steve or Tony swing scan is logged and checked against later prices. Nothing logged yet. This is the honest way to see how accurate the app really is, because it is measured on calls made before the outcome was known.</p>';return}
+ const n=tr.length,w1=tr.filter(l=>l.t1hit).length,st=tr.filter(l=>l.res==='stop').length,avgR=n?tr.reduce((a,l)=>a+l.R,0)/n:0;
+ el.innerHTML='<div class="grid" style="grid-template-columns:1fr"><div><small>Scorecard: the app\'s own past calls, checked on later prices</small><b>'+tot+' calls logged · '+n+' entered and finished</b><small>'+(n?'Reached Target 1: '+Math.round(w1/n*100)+'% · stopped out: '+Math.round(st/n*100)+'% · average '+RX(avgR)+' per trade after costs. ':'No finished trades yet. ')+nt+' never triggered or were missed · '+op+' still waiting or open. '+(n<30?'Only '+n+' finished trades, so this is too small to trust. Aim for 30 or more.':'')+'</small></div></div>'}
+
 /* ===== Personal advisor: hold / add / book profit / sell, combining your own stop with Tony's daily analysis ===== */
 function advCombine(h,R,a){const ok=R&&!(R.bad&&R.bad.length),px=a?a.px:(ok&&R.px)||h.bp,pnl=px/h.bp-1,why=[];let act='HOLD',cls='hold';
  if(a&&a.a==='sell'){act='SELL';cls='avoid';why.push(a.why[0])}
@@ -1063,7 +1094,7 @@ async function advisorReview(){const hs=HOLD.filter(h=>!NSY(h.s)),out=$('advOut'
   +(hs.length===1?'<p class="note">Your whole portfolio is a single stock, so one bad event hits all of it. Spreading across several unrelated stocks reduces that risk.</p>':big&&big.w>.35?'<p class="note"><b>Concentration:</b> '+esc(disp(big.h.s))+' is '+Math.round(big.w*100)+'% of your Indian holdings. Many advisors suggest keeping any single stock below about 25–35%.</p>':'')
   +'<p class="note">Advice is rule-based, uses unofficial Yahoo data and is not a guarantee. Check prices in your broker app before acting.</p>';
  $('advRun').disabled=false}
-$('advRun').onclick=advisorReview;
+$('advRun').onclick=async()=>{await advisorReview();syncHoldingPlans();ledgerUpdate()};renderScore();setTimeout(ledgerUpdate,8000);
 
 drawAll();tick();pkLoop();setupStockPush();
 </script></body></html>
