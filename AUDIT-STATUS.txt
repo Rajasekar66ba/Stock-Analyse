@@ -1,0 +1,37 @@
+AUDIT RESPONSE: STATUS OF EACH ITEM (20 Dec 2026 audit)
+
+LEGEND  DONE = implemented and tested in code | PARTIAL = built, needs your setup or real-device check | NOT POSSIBLE = cannot be fixed by code alone
+
+PRIORITY 1  NSE + BSE scanning
+  PARTIAL  BSE-only stocks (groups A, B, X, XT; shares also on NSE are scanned once via NSE, matched by ISIN) are now in the
+           All tab (new "India (BSE only)" chip), the Steve scan and the Tony scan. Keys are BO:<6-digit code>, priced as <code>.BO.
+           The BSE directory comes from BSE's public API. It was tested only against a mock: if BSE blocks or changes it,
+           the status line says "BSE list unavailable ... scanning NSE only". Verify on your phone that the BSE count is non-zero.
+PRIORITY 2  Zerodha Kite Connect
+  DONE     Read-only login, holdings import and funds, via the Cloudflare Worker. API key/secret exist ONLY as Worker secrets.
+           Checksum, daily token expiry, state check, disconnect and "no order route" are covered by scripts/test-worker.mjs.
+  PARTIAL  Needs your Kite Connect app, redirect URL and two secrets (cloudflare/BACKGROUND-MONITOR-SETUP.txt, section G).
+           Not tested against Zerodha's real servers.
+  BY DESIGN No order placement. Adding it would need a separate, explicit, per-order confirmation design.
+PRIORITY 3  Market data
+  NOT POSSIBLE  A licensed real-time feed needs a subscription and API key from you. Until then every screen states that prices are
+           Yahoo Finance (unofficial, can be delayed 15+ minutes) and every report shows source and timestamp; stale or
+           inconsistent data returns DATA UNAVAILABLE / NO TRADE.
+  DONE     NSE end-of-day delivery % (official bhavcopy) is shown for Steve as context, with its date.
+  NOT AVAILABLE  F&O open interest: no verified, license-safe source is connected, so it is not shown and never invented.
+PRIORITY 4/5  Tony and Steve independent testing
+  DONE     scripts/test-engine.mjs tests the real engine code on synthetic prices: no fabricated BUYs when there is no edge,
+           Tony and Steve are separate rules, the status ladder, and forward replay of logged signals. It runs in CI.
+  DONE     Every BUY / BUY ZONE call is logged with its reasons, data time, source and evidence; "Copy signal log" exports it.
+  PARTIAL  Real-market quality can only be shown by the forward Scorecard over weeks of real signals (30+ finished trades).
+PRIORITY 6  Notifications
+  DONE     "Send me a test notification" button (Settings) and a per-user /test-me route.
+  PARTIAL  Deploy the Worker, then test with the app open, in the background, closed and with the phone locked.
+           The Worker monitors submitted plans and your holdings; it is NOT an independent scanner (the free Workers
+           CPU limit cannot scan ~2,000 stocks). A scheduled GitHub Actions scan would be the next step.
+PRIORITY 7  Android release
+  DONE     Workflow already verifies the signature and package id; it now also prints the certificate SHA-256 in the job summary,
+           and runs the engine tests.
+  PARTIAL  Run the workflow, compare that SHA-256 with your installed build, then install the APK as an update.
+OTHER FIX  The app's own open() function hid the browser's window.open; it is now openStock().
+SIGNAL RULE  No signal is forced. Zero BUYs is a valid result and the app says why.

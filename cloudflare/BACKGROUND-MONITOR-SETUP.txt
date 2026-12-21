@@ -89,3 +89,38 @@ G. IMPORTANT FREE-TIER / DATA LIMITATIONS
 - No broker order placement or auto-trading is implemented.
 
 To stop all active plans for this device, use Settings > Clear monitors.
+
+F. EXIT / SELL ALERTS FOR YOUR OWN HOLDINGS (new)
+-------------------------------------------------
+1. Replace the Worker code again with cloudflare/stock-analyse-push-worker.js (Save and Deploy).
+   Keep the same KV bindings, secrets and Cron Trigger.
+2. In the app, add what you bought with "+ I bought" (Indian stocks). The app sends each holding's
+   buy price, stop-loss and targets to the Worker. Selling a stock (Record sale) removes it.
+3. During NSE hours the Worker checks your holdings on EVERY cron run and sends a notification when:
+   - price reaches or falls below your protective stop  (SELL alert)
+   - Target 1 is reached (consider booking part profit; stop moves to your buy price)
+   - price falls back to your buy price after Target 1 (EXIT alert)
+   - your profit target / extended target is reached
+4. Stops are re-sent whenever the app syncs (after you add, edit or sell, every 30 minutes while the
+   app is open, and when you tap "Review my holdings"). A trailing stop therefore only moves up while
+   the app is being used.
+5. No order is ever placed. Prices are sampled from Yahoo and can be delayed: verify in your broker app.
+
+G. ZERODHA KITE CONNECT (READ-ONLY: holdings and funds)
+--------------------------------------------------------
+This Worker can read your Zerodha holdings and funds. It can NEVER place, modify or cancel an order:
+there is no order route in the code, and the tests check that.
+
+1. Create a Kite Connect app at https://developers.kite.trade (Zerodha's own developer console).
+   Set its Redirect URL to:   https://<your-worker>.workers.dev/kite/callback
+2. In Cloudflare > your Worker > Settings > Variables and secrets, add two SECRETS:
+      KITE_API_KEY      (the app's API key)
+      KITE_API_SECRET   (the app's API secret)
+   Never put these in the Android app, GitHub or chat.
+3. Replace the Worker code with cloudflare/stock-analyse-push-worker.js and Deploy.
+4. In the app: Settings > Zerodha (read-only) > Connect Zerodha, log in on Zerodha's page, approve,
+   come back and tap Import holdings. Imported stocks get default alerts (stop -8%, target +15%) that
+   you can edit. Holdings you typed in yourself are never overwritten.
+5. Kite sessions expire every morning (about 06:00 IST), so tap Connect again each trading day if you
+   want a fresh import. Disconnect deletes the stored session and asks Zerodha to invalidate it.
+Notes: Kite Connect is a paid Zerodha product; check its current price and data terms.

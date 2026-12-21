@@ -7,5 +7,8 @@
     "@capacitor/cli": "6.1.2",
     "@capacitor/core": "6.1.2",
     "@capacitor/push-notifications": "^6.0.2"
+  },
+  "scripts": {
+    "test": "node scripts/validate.mjs && node scripts/test-engine.mjs"
   }
 }

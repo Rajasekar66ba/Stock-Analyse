@@ -16,7 +16,7 @@
  *   ADMIN_SECRET
  */
 
-const MAX_PLANS_PER_DEVICE = 25;
+const MAX_PLANS_PER_DEVICE = 40;
 const MAX_CHECKS_PER_CRON = 3; // rotates through 25 candidates in at most ~9 one-minute runs
 const PLAN_PREFIX = "plans:";
 const ACCESS_TOKEN_KEY = "fcm:access-token";
@@ -73,7 +73,27 @@ function indiaMarketCloseTimestamp(now = Date.now()) {
 function normalizePlan(input, now = Date.now()) {
   if (!input || typeof input !== "object") return null;
   const symbol = String(input.symbol || "").trim().toUpperCase();
-  if (!/^[A-Z0-9&.-]{1,20}$/.test(symbol)) return null;
+  if (!/^(BO:)?[A-Z0-9&.-]{1,20}$/.test(symbol)) return null;
+
+  // A holding is a position the user says they ALREADY own. It is watched for exit alerts only
+  // (protective stop, profit targets). It needs no strategy validation and never places an order.
+  if (input.kind === "holding") {
+    const entry = Number(input.entry), stop = Number(input.stop);
+    const target1 = Number(input.target1), target2 = Number(input.target2), target3 = Number(input.target3);
+    if (![entry, stop, target1, target2, target3].every(finite)) return null;
+    if (!(entry > 0 && stop > 0 && stop < target1 && target1 > entry && target2 > target1 && target3 > target2)) return null;
+    return {
+      id: ["HOLD", symbol, round2(entry).toFixed(2)].join("|"),
+      symbol, agent: "You", mode: "holding", side: "long", direction: "HOLDING", quality: "OWN",
+      trigger: round2(entry), zone: round2(entry), stop: round2(stop),
+      target1: round2(target1), target2: round2(target2), target3: round2(target3),
+      qty: finite(Number(input.qty)) ? Number(input.qty) : null,
+      referencePrice: round2(entry), generatedAt: now, candleAt: now,
+      expiresAt: now + 30 * 24 * 60 * 60_000,
+      state: "triggered", enteredAt: now, target1Hit: false,
+      lastPrice: null, lastQuoteAt: 0, lastEvent: "", updatedAt: now
+    };
+  }
 
   const mode = String(input.mode || "").toLowerCase();
   if (!["5m", "15m", "30m", "swing", "stocks"].includes(mode)) return null;
@@ -131,6 +151,7 @@ function normalizePlan(input, now = Date.now()) {
 }
 
 function yahooTicker(symbol) {
+  if (symbol.startsWith("BO:")) return `${symbol.slice(3)}.BO`;
   return symbol.endsWith(".NS") ? symbol : `${symbol}.NS`;
 }
 
@@ -243,6 +264,16 @@ function evaluatePlan(plan, quote, now = Date.now()) {
 
 function eventCopy(plan, event, price) {
   const sampled = `Sampled price ₹${round2(price).toFixed(2)}; Yahoo quote may be delayed. Verify in your broker/NSE app. No order was placed.`;
+  if (plan.agent === "You") {
+    const mine = {
+      STOP: [ `SELL alert · ${plan.symbol}`, `Price is at/below your protective stop ₹${plan.stop.toFixed(2)}. Consider exiting to limit the loss. ${sampled}` ],
+      BREAKEVEN_STOP: [ `EXIT alert · ${plan.symbol}`, `After reaching Target 1, price is back at your buy price ₹${plan.trigger.toFixed(2)}. Consider exiting to protect your capital. ${sampled}` ],
+      TARGET1: [ `${plan.symbol} · first profit target reached`, `Target 1 ₹${plan.target1.toFixed(2)} reached. Consider booking part profit; your stop is now your buy price ₹${plan.trigger.toFixed(2)}. ${sampled}` ],
+      TARGET2: [ `${plan.symbol} · profit target reached`, `Target ₹${plan.target2.toFixed(2)} reached. Consider selling most or all of the position. ${sampled}` ],
+      TARGET3: [ `${plan.symbol} · extended target reached`, `Target ₹${plan.target3.toFixed(2)} reached. Consider selling the rest. This monitor has closed the alert. ${sampled}` ]
+    };
+    return mine[event] || [ `${plan.symbol} alert`, sampled ];
+  }
   const details = {
     TRIGGER: [ `${plan.agent} · ${plan.symbol} entry level reached`, `Entry trigger ₹${plan.trigger.toFixed(2)} reached. Check the live broker price and your plan. ${sampled}` ],
     MISSED: [ `${plan.agent} · ${plan.symbol} setup missed`, `Price moved above the entry zone ₹${plan.zone.toFixed(2)}. Do not chase; wait for a fresh scan. ${sampled}` ],
@@ -361,6 +392,10 @@ async function syncPlans(request, env) {
       plan.lastPrice = finite(old.lastPrice) ? old.lastPrice : null;
       plan.lastQuoteAt = Number(old.lastQuoteAt) || 0;
       plan.lastEvent = old.lastEvent || "";
+      // A holding that was closed by a stop alert is re-armed if the user later moves the stop.
+      if (plan.mode === "holding" && old.state === "closed" && Math.abs(Number(old.stop) - plan.stop) > 0.005) {
+        plan.state = "triggered"; plan.target1Hit = false; plan.lastEvent = "";
+      }
     }
     normalized.push(plan);
   }
@@ -369,6 +404,7 @@ async function syncPlans(request, env) {
   // the app also exposes a separate explicit Clear button.
   const merged = new Map(normalized.map(p => [p.id, p]));
   for (const old of previous.values()) {
+    if (payload.replaceHoldings === true && old?.mode === "holding") continue;
     if (old?.id && Number(old.expiresAt) > now && !merged.has(old.id)) merged.set(old.id, old);
   }
   const plans = [...merged.values()]
@@ -439,12 +475,16 @@ async function monitorOneDevice(keyName, env, now) {
     return;
   }
 
-  const start = Math.abs(Number(raw.cursor) || 0) % activeIndexes.length;
-  const selected = [];
-  for (let n = 0; n < Math.min(MAX_CHECKS_PER_CRON, activeIndexes.length); n++) {
-    selected.push(activeIndexes[(start + n) % activeIndexes.length]);
+  // Holdings (exit alerts) are checked on every run; scan-based setups rotate as before.
+  const holdIdx = activeIndexes.filter(i => plans[i].mode === "holding").slice(0, 10);
+  const otherIdx = activeIndexes.filter(i => plans[i].mode !== "holding");
+  const selected = holdIdx.slice();
+  if (otherIdx.length) {
+    const start = Math.abs(Number(raw.cursor) || 0) % otherIdx.length;
+    const take = Math.min(MAX_CHECKS_PER_CRON, otherIdx.length);
+    for (let n = 0; n < take; n++) selected.push(otherIdx[(start + n) % otherIdx.length]);
+    raw.cursor = (start + take) % otherIdx.length;
   }
-  raw.cursor = (start + selected.length) % activeIndexes.length;
   const results = await Promise.all(selected.map(async index => {
     const plan = plans[index];
     try {
@@ -541,6 +581,123 @@ async function runBackgroundMonitor(env) {
   }
 }
 
+
+/* ===== Zerodha Kite Connect: READ-ONLY (login, holdings, funds) =====================================
+   Secrets live ONLY here as Cloudflare secrets: KITE_API_KEY and KITE_API_SECRET.
+   The Android app never sees them. There is deliberately NO order-placement route in this Worker. */
+const KITE_API = "https://api.kite.trade";
+const KITE_STATE_PREFIX = "kite_state:";
+const KITE_TOKEN_PREFIX = "kite_token:";
+const kiteConfigured = env => !!(env && env.KITE_API_KEY && env.KITE_API_SECRET);
+const kiteNotConfigured = () => json({ error: "Zerodha is not configured on the server (the KITE_API_KEY and KITE_API_SECRET secrets are missing).", code: "NOT_CONFIGURED" }, 501);
+const htmlPage = (title, body) => new Response(
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font-family:system-ui;padding:24px;max-width:480px;margin:auto"><h2>${title}</h2><p>${body}</p></body>`,
+  { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+
+// Kite access tokens stop working around 06:00 IST every day, so keep the stored token until then.
+export function nextKiteExpiryTtl(now = Date.now()) {
+  const ist = new Date(now + 330 * 60_000);
+  let expiry = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 6, 0, 0) - 330 * 60_000;
+  if (expiry <= now + 60_000) expiry += 24 * 60 * 60_000;
+  return Math.max(60, Math.floor((expiry - now) / 1000));
+}
+const kiteHeaders = (env, accessToken) => ({ "X-Kite-Version": "3", authorization: `token ${env.KITE_API_KEY}:${accessToken}` });
+
+async function kiteLoginUrl(request, env) {
+  if (!kiteConfigured(env)) return kiteNotConfigured();
+  const payload = await request.json().catch(() => null);
+  const auth = await requireRegisteredToken(payload, env);
+  if (auth.error) return json({ error: auth.error }, auth.status);
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
+  await env.HEALTH.put(KITE_STATE_PREFIX + state, auth.hash, { expirationTtl: 600 });
+  const url = `https://kite.zerodha.com/connect/login?v=3&api_key=${encodeURIComponent(env.KITE_API_KEY)}&redirect_params=${encodeURIComponent("state=" + state)}`;
+  return json({ ok: true, url });
+}
+
+async function kiteCallback(request, env) {
+  if (!kiteConfigured(env)) return htmlPage("Zerodha not configured", "The server has no Kite API credentials.");
+  const q = new URL(request.url).searchParams;
+  const state = q.get("state") || "", requestToken = q.get("request_token") || "";
+  const hash = state ? await env.HEALTH.get(KITE_STATE_PREFIX + state) : null;
+  if (!hash) return htmlPage("Link expired", "This login link is not valid any more. Go back to the app and tap Connect Zerodha again.");
+  await env.HEALTH.delete(KITE_STATE_PREFIX + state);
+  if (q.get("status") !== "success" || !requestToken) return htmlPage("Zerodha login was not completed", "Nothing was connected. Go back to the app to try again.");
+  try {
+    const checksum = await sha256Hex(env.KITE_API_KEY + requestToken + env.KITE_API_SECRET);
+    const response = await fetch(`${KITE_API}/session/token`, {
+      method: "POST",
+      headers: { "X-Kite-Version": "3", "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ api_key: env.KITE_API_KEY, request_token: requestToken, checksum }).toString()
+    });
+    const data = await response.json().catch(() => null);
+    const accessToken = data?.data?.access_token;
+    if (!response.ok || !accessToken) return htmlPage("Zerodha rejected the login", "Go back to the app and try again.");
+    await env.HEALTH.put(KITE_TOKEN_PREFIX + hash, JSON.stringify({ accessToken, userId: data.data.user_id || "", at: Date.now() }), { expirationTtl: nextKiteExpiryTtl() });
+    return htmlPage("Zerodha connected (read-only)", "You can close this page and return to the app, then tap Import holdings. Orders can never be placed from this app.");
+  } catch (error) {
+    return htmlPage("Could not reach Zerodha", "Try again in a minute.");
+  }
+}
+
+async function kiteRead(request, env, path, shape) {
+  if (!kiteConfigured(env)) return kiteNotConfigured();
+  const payload = await request.json().catch(() => null);
+  const auth = await requireRegisteredToken(payload, env);
+  if (auth.error) return json({ error: auth.error }, auth.status);
+  const saved = await env.HEALTH.get(KITE_TOKEN_PREFIX + auth.hash, "json").catch(() => null);
+  if (!saved?.accessToken) return json({ error: "Zerodha is not connected today. Tap Connect Zerodha (Kite sessions expire every morning).", code: "NOT_CONNECTED" }, 401);
+  try {
+    const response = await fetch(KITE_API + path, { headers: kiteHeaders(env, saved.accessToken) });
+    const data = await response.json().catch(() => null);
+    if (response.status === 403 || data?.error_type === "TokenException") {
+      await env.HEALTH.delete(KITE_TOKEN_PREFIX + auth.hash);
+      return json({ error: "The Zerodha session expired. Tap Connect Zerodha again.", code: "SESSION_EXPIRED" }, 401);
+    }
+    if (!response.ok || data?.status !== "success") return json({ error: data?.message || `Zerodha returned HTTP ${response.status}` }, 502);
+    return json({ ok: true, asOf: Date.now(), source: "Zerodha Kite Connect (read-only)", ...shape(data.data) });
+  } catch (error) {
+    return json({ error: "Could not reach Zerodha: " + String(error?.message || error) }, 502);
+  }
+}
+const kiteHoldings = (request, env) => kiteRead(request, env, "/portfolio/holdings", rows => ({
+  holdings: (Array.isArray(rows) ? rows : []).map(h => ({
+    symbol: String(h.tradingsymbol || ""), exchange: String(h.exchange || ""), isin: String(h.isin || ""),
+    qty: Number(h.quantity || 0) + Number(h.t1_quantity || 0), avg: Number(h.average_price), last: Number(h.last_price)
+  })).filter(h => h.symbol && h.qty > 0 && h.avg > 0)
+}));
+const kiteFunds = (request, env) => kiteRead(request, env, "/user/margins", data => ({
+  equity: { net: Number(data?.equity?.net ?? 0), cash: Number(data?.equity?.available?.cash ?? 0), live: Number(data?.equity?.available?.live_balance ?? 0) }
+}));
+async function kiteDisconnect(request, env) {
+  if (!kiteConfigured(env)) return kiteNotConfigured();
+  const payload = await request.json().catch(() => null);
+  const auth = await requireRegisteredToken(payload, env);
+  if (auth.error) return json({ error: auth.error }, auth.status);
+  const saved = await env.HEALTH.get(KITE_TOKEN_PREFIX + auth.hash, "json").catch(() => null);
+  await env.HEALTH.delete(KITE_TOKEN_PREFIX + auth.hash);
+  if (saved?.accessToken) {
+    await fetch(`${KITE_API}/session/token?api_key=${encodeURIComponent(env.KITE_API_KEY)}&access_token=${encodeURIComponent(saved.accessToken)}`,
+      { method: "DELETE", headers: kiteHeaders(env, saved.accessToken) }).catch(() => null);
+  }
+  return json({ ok: true, disconnected: true });
+}
+
+// A user-level test notification (the older /test-alert route needs the admin secret).
+async function testMe(request, env) {
+  const payload = await request.json().catch(() => null);
+  const auth = await requireRegisteredToken(payload, env);
+  if (auth.error) return json({ error: auth.error }, auth.status);
+  const key = `testme:${auth.hash}`;
+  if (await env.HEALTH.get(key)) return json({ error: "Please wait a minute between test notifications." }, 429);
+  await env.HEALTH.put(key, "1", { expirationTtl: 60 });
+  try {
+    const result = await sendFcm(env, auth.token, "Stock Analyse test notification", "Push delivery works on this phone. This is not a trading signal.", { type: "test" });
+    return json({ ok: true, messageId: result.name });
+  } catch (error) {
+    return json({ error: error.message }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -553,6 +710,8 @@ export default {
         mode: "background-price-monitor",
         backgroundMonitorSupported: true,
         tradingSignalsEnabled: false,
+        zerodhaReadOnly: kiteConfigured(env),
+        orderPlacement: "not implemented",
         strategyGeneration: "app-side only",
         notes: [
           "The app submits its validated Tony/Steve candidates to this Worker.",
@@ -574,6 +733,12 @@ export default {
       return json({ ok: true, registered: true });
     }
 
+    if (url.pathname === "/test-me" && request.method === "POST") return testMe(request, env);
+    if (url.pathname === "/kite/login-url" && request.method === "POST") return kiteLoginUrl(request, env);
+    if (url.pathname === "/kite/callback" && request.method === "GET") return kiteCallback(request, env);
+    if (url.pathname === "/kite/holdings" && request.method === "POST") return kiteHoldings(request, env);
+    if (url.pathname === "/kite/funds" && request.method === "POST") return kiteFunds(request, env);
+    if (url.pathname === "/kite/disconnect" && request.method === "POST") return kiteDisconnect(request, env);
     if (url.pathname === "/sync-plans" && request.method === "POST") return syncPlans(request, env);
     if (url.pathname === "/clear-plans" && request.method === "POST") return clearPlans(request, env);
     if (url.pathname === "/monitor-status" && request.method === "POST") return monitorStatus(request, env);

@@ -1,0 +1,34 @@
+DECISION ENGINE FIX (this version)
+
+Problems found
+1. All tab "Buy zone" used RELATIVE ranking (top ~40% of whatever was scanned), so it always showed many Buy zones.
+2. Steve = (All Buy zone) AND (Tony-style per-stock back-test needing 20+ past trades and a 55% hit rate). Two strict filters in series left almost nothing.
+3. Tony intraday needed 20+ trades from only 60 days of data, which is almost never possible.
+4. News sentiment and advanced-confluence checks could veto a trade outright.
+5. The live signal and the back-test used different rules.
+6. Stocks that could not be analysed (too new, no data) disappeared silently.
+
+What changed
+- One shared evidence engine (makeRule / btSummary / edgeGate / classifyR). Live signal and back-test use the SAME rule.
+- Tony and Steve now have separate rules. Steve is a delivery-style rule (long-term trend, strength near highs, momentum, not stretched, breakout on volume or pullback to EMA20).
+- Evidence = pooled results across all scanned stocks + each stock's own history (shrunk toward the pool). BUY needs a positive pooled edge (>= +0.05R after costs), a positive expected result for the stock (>= +0.10R) and a confirmed entry. If the strategy loses money in the data, BUY is withheld and the reason is shown.
+- Same status ladder in All, Tony, Steve and Picks: BUY, BUY ZONE (wait for entry), BUY ZONE - VALIDATION PENDING, WAIT, AVOID, MISSED, DATA UNAVAILABLE.
+- All tab Buy zone is now absolute: a Tony or Steve rule must be active AND validated. Active but unvalidated shows as Pending.
+- News sentiment is a note only. Context conflicts and live-only checks downgrade to PENDING, they no longer hide a stock.
+- Universe: one NSE directory (EQUITY_L.csv, cached 12 h). Shows listed / analysed / too new / no data / not scanned. Failed stocks are listed separately from not-yet-scanned ones.
+- Personal advisor (Portfolio tab): hold / add / book profit / sell for each Indian holding, with a concentration warning.
+
+ROUND 2 (alerts, pending reasons, scorecard)
+- "Validation pending" now says WHY: strategy not measured yet / losing in the data / edge too small / too few past setups
+  on the stock / stock history weak / edge faded / live risk-reward problem / conflicting context / weak quality.
+  The All, Steve and Tony status lines show a count per reason.
+- Exit / sell alerts for your own holdings via the Cloudflare worker (update the worker file, see cloudflare/BACKGROUND-MONITOR-SETUP.txt section F).
+  Buy alerts for validated setups (entry trigger reached) already existed and still work.
+- Scorecard (Portfolio > Personal advisor): every BUY / BUY ZONE call from Steve and Tony swing scans is logged and replayed on later
+  daily candles, so you see the app's REAL forward accuracy (target hit rate, stop rate, average R) instead of a promise.
+
+ROUND 3 (audit items): see AUDIT-STATUS.txt
+- BSE-only stocks in All / Steve / Tony; BSE holdings and alerts (BO:<code>).
+- Read-only Zerodha (holdings, funds) through the Worker; no order route.
+- NSE delivery % (official bhavcopy) shown for Steve as context.
+- Data-source banner, test notification button, signal log export, engine tests in CI, signing fingerprint in the CI summary.
