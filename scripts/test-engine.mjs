@@ -5,10 +5,10 @@ const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i + 1); if (i < 0 || j < 0) throw new Error('marker missing: ' + a); return js.slice(i, j); };
 const code = cut('const EMA=', 'function pivots') + cut('/* ---- shared evidence engine', 'function vdHtml') + cut('function replayPlan', 'async function ledgerUpdate');
-const mk = new Function(`const PA={cost:.1,slip:.05};let MX={},EVI={},EVS={tony:{},steve:{}};const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const mk = new Function(`const PA={cost:.1,slip:.05};let MX={},EVI={},EVS={tony:{},steve:{}},EVLVL='strict';const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const istDate=t=>new Date((t+19800)*1000).toISOString().slice(0,10);const p=x=>Math.round(x*100)+'%';
 ${code}
-return{btSummary,makeRule,evPool,edgeGate,classifyR,replayPlan,setMX:m=>{MX=m},setEVS:e=>{EVS=e},get MX(){return MX}};`);
+return{btSummary,makeRule,evPool,edgeGate,classifyR,replayPlan,setLevel:l=>{EVLVL=l},setMX:m=>{MX=m},setEVS:e=>{EVS=e},get MX(){return MX}};`);
 const E = mk();
 let failed = 0;
 const ok = (cond, msg) => { if (!cond) { failed++; console.error('FAIL:', msg); } else console.log('ok  :', msg); };
@@ -74,5 +74,15 @@ it = sig(); E.replayPlan(it, bars([[97, 98, 96.5, 97], [97, 98, 96.5, 97], [97, 
 ok(it.res === 'expired', 'replay: trigger never reached => expired');
 it = sig(); E.replayPlan(it, bars([[99, 100.5, 99, 100], [100.2, 106, 100, 105.5], [105, 105.2, 99.5, 100]]));
 ok(it.res === 'breakeven', 'replay: Target 1 then back to entry => break-even exit');
+
+// 6) evidence strictness: Balanced accepts a smaller edge, Strict stays strict
+U = universe('edge2', .0004, .06);
+E.setLevel('strict'); const vStrict = validCount(U.MX, 'tony');
+E.setLevel('balanced'); const vBal = validCount(U.MX, 'tony');
+E.setLevel('strict');
+ok(vBal >= vStrict, `balanced setting never shows fewer candidates than strict (${vBal} vs ${vStrict})`);
+U = universe('noedge2', -0.0002, 0);
+E.setLevel('balanced'); const vNeg = validCount(U.MX, 'tony') + validCount(U.MX, 'steve'); E.setLevel('strict');
+ok(vNeg === 0, `even on Balanced, a losing strategy produces no BUY-grade stocks (${vNeg})`);
 if (failed) { console.error(`${failed} engine test(s) FAILED`); process.exit(1); }
 console.log('Engine tests passed.');

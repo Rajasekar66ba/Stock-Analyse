@@ -29,6 +29,18 @@ ROUND 2 (alerts, pending reasons, scorecard)
 
 ROUND 3 (audit items): see AUDIT-STATUS.txt
 - BSE-only stocks in All / Steve / Tony; BSE holdings and alerts (BO:<code>).
-- Read-only Zerodha (holdings, funds) through the Worker; no order route.
+- Zerodha was built, then removed at the owner's request. No broker connection exists.
 - NSE delivery % (official bhavcopy) shown for Steve as context.
 - Data-source banner, test notification button, signal log export, engine tests in CI, signing fingerprint in the CI summary.
+
+ROUND 4 (real-phone problems: scan not responding, "pending", no notifications, delayed prices)
+- Downloads: every request now has a timeout. A rate-limited or timed-out download is retried with back-off and is NEVER cached
+  as "no data" (before, one burst of Yahoo rate-limit errors could mark thousands of stocks "no data" for a week).
+  The old poisoned cache is ignored (new storage key). Only real "not found" and "too new" results are remembered.
+- All tab: tapping Scan shows progress at once (loading list, downloading n of N, retry later), says what failed, and a second tap retries only those.
+- A plain funnel replaces the dense paragraph: listed -> analysed -> rule active -> proven (Buy zone), and a "Why no BUY" sentence with the measured numbers.
+- Evidence strictness setting (Settings): Strict (default) or Balanced (smaller edge accepted, labelled moderate confidence).
+- Settings > Connection check: tests the NSE list, Yahoo prices, live-price age, BSE list, delivery file, push server and phone storage, with a Copy report button.
+- Settings > "Check why notifications may not arrive": permission, device token, server registration, server reachable, alerts being watched, Worker schedule, then a test push.
+- The header no longer says "live" unless the newest NIFTY price is under 3 minutes old; otherwise it shows the measured delay.
+- Visible red error banner for any app error, and for a full phone storage.

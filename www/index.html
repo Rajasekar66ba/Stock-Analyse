@@ -68,7 +68,7 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 #newsReader iframe{border:0;flex:1;width:100%;background:#fff}
 #newsReader .nrnote{padding:8px 12px;color:#c9bde9;font-size:12px;background:#1b103c}
 </style>
-</head><body><div id="bar"></div>
+</head><body><div id="errbar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99;background:#F23B52;color:#fff;padding:8px 12px;font:700 13px system-ui;align-items:center;gap:8px"><span style="flex:1"></span><button onclick="this.parentNode.style.display='none'" style="background:#fff;color:#1B1038;border:0;border-radius:8px;padding:4px 10px;font-weight:900">OK</button></div><div id="bar"></div>
 <header><div class="top"><div><h1>My Stocks</h1><span id="lv">Starting…</span><div class="dsrc">Prices: Yahoo Finance (unofficial). They can be delayed 15+ minutes and are not a licensed live feed.</div></div><button class="ib" id="gear" aria-label="Settings">⚙</button></div></header>
 <main>
 <div class="ixs" id="ix"></div>
@@ -102,8 +102,10 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 </section>
 <div id="sh"><div class="sheet" id="shc"></div></div>
 <div id="set"><div class="sheet"><b style="font-size:18px">Settings</b><label>Default gain target for 12 months</label><div class="chips" id="tgs"></div>
+<label>Evidence strictness</label><div class="chips" id="evl"><button class="chip" data-l="strict" type="button">Strict (recommended)</button><button class="chip" data-l="balanced" type="button">Balanced</button></div><p class="note" style="margin:2px 0 0">Strict shows BUY only when a strategy has a clearly proven edge. Balanced also accepts a smaller edge and labels it "moderate confidence". Neither guarantees profit.</p>
 <label for="wl">India watchlist (NSE symbols, comma separated)</label><textarea id="wl" rows="4"></textarea><label for="wlu">US watchlist (e.g. AAPL, MSFT, NVDA)</label><textarea id="wlu" rows="4"></textarea>
-<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:4px 0">Checking this device…</p><textarea class="in" id="fcmTokenField" rows="3" readonly placeholder="FCM device token appears here after Android registration"></textarea><div class="two"><button class="sec" id="refreshFcmToken" type="button">Refresh / retry registration</button><button class="go" id="copyFcmToken" type="button">Copy FCM token</button></div><button class="sec" id="sendTestPush" type="button" style="margin-top:6px">Send me a test notification</button><p class="note" id="pushWorkerStatus" style="margin:4px 0 0">Push service status not checked.</p><hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><b>Background Tony / Steve alerts</b><p class="note" id="backgroundMonitorStatus" style="margin:4px 0">Scan Top 25 in Tony or Steve to upload validated plans for background price monitoring.</p><div class="two"><button class="go" id="syncBackgroundPlans" type="button">Sync validated plans</button><button class="sec" id="clearBackgroundPlans" type="button">Clear monitors</button></div><p class="note" style="margin:6px 0 0">Only validated long setups are monitored. Worker checks price levels; it does not scan the whole NSE list, give guaranteed signals or place orders. Yahoo prices may be delayed. Verify in your broker app.</p><hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><b>Zerodha (read-only)</b><p class="note" id="kiteStatus" style="margin:4px 0">Not connected. Zerodha access is read-only: holdings and funds only. This app can never place or change an order.</p><div class="two"><button class="go" id="kiteConnect" type="button">Connect Zerodha</button><button class="sec" id="kiteImport" type="button">Import holdings</button></div><div class="two" style="margin-top:6px"><button class="sec" id="kiteFunds" type="button">Show funds</button><button class="sec" id="kiteDisconnect" type="button">Disconnect</button></div><p class="note" style="margin:6px 0 0">Needs the Kite API key and secret stored as Cloudflare secrets on your Worker, never in the app. Kite sessions expire every morning.</p><p class="note" style="margin:4px 0 0">Keep this token private. Copy it only into your own PowerShell test.</p></div>
+<div class="panel" style="margin-top:14px"><b>Push notifications</b><p class="note" id="pushTokenStatus" style="margin:4px 0">Checking this device…</p><textarea class="in" id="fcmTokenField" rows="3" readonly placeholder="FCM device token appears here after Android registration"></textarea><div class="two"><button class="sec" id="refreshFcmToken" type="button">Refresh / retry registration</button><button class="go" id="copyFcmToken" type="button">Copy FCM token</button></div><button class="sec" id="sendTestPush" type="button" style="margin-top:6px">Send me a test notification</button><button class="sec" id="checkNotifs" type="button" style="margin-top:6px">Check why notifications may not arrive</button><div id="notifOut" class="note" style="white-space:pre-wrap;margin:4px 0 0"></div><p class="note" id="pushWorkerStatus" style="margin:4px 0 0">Push service status not checked.</p><hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><b>Background Tony / Steve alerts</b><p class="note" id="backgroundMonitorStatus" style="margin:4px 0">Scan Top 25 in Tony or Steve to upload validated plans for background price monitoring.</p><div class="two"><button class="go" id="syncBackgroundPlans" type="button">Sync validated plans</button><button class="sec" id="clearBackgroundPlans" type="button">Clear monitors</button></div><p class="note" style="margin:6px 0 0">Only validated long setups are monitored. Worker checks price levels; it does not scan the whole NSE list, give guaranteed signals or place orders. Yahoo prices may be delayed. Verify in your broker app.</p><p class="note" style="margin:4px 0 0">Keep this token private. Copy it only into your own PowerShell test.</p></div>
+<div class="panel" style="margin-top:14px"><b>Connection check</b><p class="note">Tests every data source from this phone and shows what is failing. If something does not work, copy the report and send it to me.</p><div class="two"><button class="go" id="runDiag" type="button">Run connection check</button><button class="sec" id="copyDiag" type="button">Copy report</button></div><div id="diagOut" class="note" style="white-space:pre-wrap;font-family:monospace;font-size:12px"></div><button class="sec" id="clearScan" type="button" style="margin-top:6px">Clear saved scan data and restart</button></div>
 <button class="go" id="ok" style="margin-top:14px">Save and close</button></div></div>
 <div id="ad"><div class="sheet"><b style="font-size:18px">Add a stock I bought</b>
 <label for="am">Market</label><select class="in" id="am"><option value="in">India (NSE)</option><option value="us">US (NASDAQ / NYSE)</option><option value="bse">India (BSE)</option></select><label for="as">Symbol</label><input class="in" id="as" placeholder="e.g. TATAMOTORS or AAPL" autocapitalize="characters" autocomplete="off">
@@ -112,6 +114,11 @@ label{display:block;font-weight:800;margin:14px 0 6px}textarea,input.in,select.i
 <label for="ad2">Buy date (optional)</label><input class="in" id="ad2" type="date">
 <div class="err" id="aerr"></div><button class="go" id="adok">Add to portfolio</button><button class="sec" id="adcl">Cancel</button></div></div>
 <script>
+/* visible error banner: a failure on the phone must never be silent */
+window.showErr=function(m){try{const b=document.getElementById('errbar');if(!b)return;b.style.display='flex';b.querySelector('span').textContent=String(m).slice(0,220);window.__lastErr=String(m)}catch(e){}};
+window.addEventListener('error',e=>{window.showErr('App error: '+((e&&e.message)||'unknown')+(e&&e.lineno?' (line '+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',e=>{const r=e&&e.reason;if(r&&r.transient)return;window.showErr('App error: '+String(r&&r.message||r||'unknown'))});
+
 const $=id=>document.getElementById(id);
 /* Firebase Cloud Messaging client:
    Registers this Android installation for push. Server-side signal generation
@@ -341,12 +348,12 @@ async function setupStockPush(){
 const IDX=[['^NSEI','NIFTY 50','in'],['^BSESN','SENSEX','in'],['^NSEBANK','BANK NIFTY','in'],['^CNXIT','NIFTY IT','in'],['^GSPC','S&P 500','us'],['^IXIC','NASDAQ','us'],['^DJI','DOW','us']];
 const DEFUS='AAPL,MSFT,GOOGL,AMZN,NVDA,META,TSLA,BRK-B,JPM,V,UNH,XOM,JNJ,WMT,PG,MA,HD,AVGO,COST,NFLX,AMD,ADBE,CRM,KO,PEP,DIS,INTC,BA,PYPL,UBER';
 const DEF='RELIANCE,TCS,HDFCBANK,INFY,ICICIBANK,HINDUNILVR,ITC,SBIN,BHARTIARTL,LT,KOTAKBANK,AXISBANK,ASIANPAINT,MARUTI,SUNPHARMA,TITAN,ULTRACEMCO,NESTLEIND,BAJFINANCE,WIPRO,HCLTECH,POWERGRID,NTPC,ONGC,COALINDIA,ADANIPORTS,DRREDDY,CIPLA,EICHERMOT,TECHM';
-const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+let LS_FAIL='';const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){if(v!==undefined){LS_FAIL=k+': '+String(e&&e.name||e);try{window.showErr('Phone storage is full or blocked, so "'+k+'" could not be saved. Open Settings > Connection check > Clear saved scan data.')}catch(x){}}}};
 const J=(k,d)=>{try{return JSON.parse(ls(k)||'')||d}catch(e){return d}};
 const H={'User-Agent':'Mozilla/5.0'};
 const S={m:['us','bse'].includes(ls('m'))?ls('m'):'in',u:ls('u')||'pk',tg:+ls('tg')||15,f:'all',q:'',lim:50};
 if(!['pf','my','all','ts','steve','pk','news'].includes(S.u))S.u='pk';
-let MX=J('mx',{}),HOLD=J('hold',[]),Q=J('qt',{}),TX=J('tx',{}),AL=J('al',{}),NOTE=J('nt',[]),REAL=J('real',{}),NM=J('nm',{}),ER=J('er',{}),EVI=J('evi',{}),EVS=Object.assign({tony:{},steve:{}},J('evs',{})),Q_AT=+ls('qat')||0;
+let MX=J('mx',{}),HOLD=J('hold',[]),Q=J('qt',{}),TX=J('tx',{}),AL=J('al',{}),NOTE=J('nt',[]),REAL=J('real',{}),NM=J('nm',{}),ER=J('er2',{}),EVI=J('evi',{}),EVLVL=ls('evl')==='balanced'?'balanced':'strict',EVS=Object.assign({tony:{},steve:{}},J('evs',{})),Q_AT=+ls('qat')||0;
 let VIS=[],kt,busy=false,stop=false,FD={},polling=false,tickN=0;
 let DETAIL_NAV={items:[],index:-1};
 function rememberDetailList(symbol){const items=Array.isArray(VIS)?VIS.slice():[],index=items.indexOf(symbol);if(index>=0)DETAIL_NAV={items,index};else if(!DETAIL_NAV.items.includes(symbol))DETAIL_NAV={items:[],index:-1}}
@@ -373,7 +380,19 @@ const mktOpen=()=>mktIN()||mktUS();
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 /* ---------- data ---------- */
-async function yf(s,qs){const tk=NSY(s)?[s.slice(3)]:NBO(s)?[s.slice(3)+'.BO']:s[0]==='^'?[s]:[s+'.NS',s+'.BO'];for(const t of tk){for(const h of ['query1','query2']){try{const r=await fetch('https://'+h+'.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(t)+'?'+qs,{headers:H});if(r.ok){const j=await r.json();if(j.chart&&j.chart.result&&j.chart.result[0])return j.chart.result[0]}}catch(e){}}}throw Error('no data')}
+let NETWAIT=0,NETBO=0,NET_BASE=1000;const NETSTAT={ok:0,nf:0,transient:0,rate:0};
+const netFetch=(url,opts,ms)=>Promise.race([fetch(url,opts||{}),new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(Error('timed out after '+((ms||15000)/1000)+' s'),{transient:true})),ms||15000))]);
+const netGate=async()=>{const w=NETWAIT-Date.now();if(w>0)await new Promise(r=>setTimeout(r,w))},netBackoff=()=>{NETBO=Math.min(30000,(NETBO||NET_BASE)*2);NETWAIT=Date.now()+NETBO},netOk=()=>{NETBO=0};
+async function yfOne(t,qs){let tr=null;for(const h of ['query1','query2']){for(let a=0;a<2;a++){await netGate();
+  try{const r=await netFetch('https://'+h+'.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(t)+'?'+qs,{headers:H},15000);
+   if(r.status===404){NETSTAT.nf++;return{nf:true}}
+   if(r.status===429||r.status>=500){tr='HTTP '+r.status;NETSTAT.transient++;if(r.status===429)NETSTAT.rate++;netBackoff();continue}
+   if(!r.ok){tr='HTTP '+r.status;NETSTAT.transient++;continue}
+   const j=await r.json().catch(()=>null);if(j&&j.chart&&j.chart.result&&j.chart.result[0]){netOk();NETSTAT.ok++;return{data:j.chart.result[0]}}
+   NETSTAT.nf++;return{nf:true}}catch(e){tr=String(e&&e.message||e);NETSTAT.transient++}}}return{tr}}
+async function yf(s,qs){const tk=NSY(s)?[s.slice(3)]:NBO(s)?[s.slice(3)+'.BO']:s[0]==='^'?[s]:[s+'.NS',s+'.BO'];let tr=null;
+ for(const t of tk){const o=await yfOne(t,qs);if(o.data)return o.data;if(o.tr)tr=o.tr}
+ if(tr){const e=Error('Temporary network problem ('+tr+')');e.transient=true;throw e}const e=Error('no data');e.permanent=true;throw e}
 async function hist(s,rg){const j=await yf(s,'range='+rg+'&interval=1d'),q=j.indicators.quote[0],c=[],v=[],t=[],o=[],hh=[],l=[];q.close.forEach((x,i)=>{if(x>0){c.push(x);v.push(q.volume[i]||0);t.push(j.timestamp[i]);o.push(q.open[i]>0?q.open[i]:x);hh.push(q.high[i]>0?q.high[i]:x);l.push(q.low[i]>0?q.low[i]:x)}});return{c,v,t,o,h:hh,l}}
 async function quote(s){try{const m=(await yf(s,'range=1d&interval=1m')).meta;if(m&&m.regularMarketPrice>0)return{p:m.regularMarketPrice,pc:m.chartPreviousClose||m.previousClose||m.regularMarketPrice,hi:m.regularMarketDayHigh,lo:m.regularMarketDayLow,t:(m.regularMarketTime||0)*1000}}catch(e){}return null}
 function tech(h){const c=h.c,L=c.length;if(L<60)return null;let g=0,l=0;for(let i=L-14;i<L;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d}
@@ -410,7 +429,10 @@ async function poll(){if(polling)return;polling=true;
 function tick(){const open=mktOpen();if(document.hidden){setTimeout(tick,5000);return}poll().finally(()=>setTimeout(tick,open?15000:300000))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 setInterval(liveStatus,1000);
-function liveStatus(){const a=mktIN(),b=mktUS(),d=o=>'<span class="dot '+(o?'live':'')+'"></span>';$('lv').innerHTML=d(a)+'India '+(a?'live':'closed')+' · '+d(b)+'US '+(b?'live':'closed')+(Q_AT?' · '+new Date(Q_AT).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')}
+function dataAge(){const q=Q['^NSEI'];return q&&q.t?Date.now()-q.t:null}
+function liveStatus(){const a=mktIN(),b=mktUS(),age=dataAge(),dl=a&&age!=null&&age>180000,mins=age!=null?Math.round(age/60000):null,d=o=>'<span class="dot '+(o?'live':'')+'"></span>';
+ $('lv').innerHTML=d(a&&!dl)+'India '+(a?(dl?'open · ~'+mins+' min delayed':'open · live'):'closed')+' · '+d(b)+'US '+(b?'open':'closed')+(Q_AT?' · '+new Date(Q_AT).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'');
+ const ds=document.querySelector('.dsrc');if(ds)ds.textContent=dl?'Prices are about '+mins+' minutes behind the market. This is the free Yahoo feed; true real-time needs a broker or licensed data connection.':'Prices: Yahoo Finance (unofficial). They can be delayed 15+ minutes and are not a licensed live feed.'}
 
 /* ---------- portfolio UI ---------- */
 function drawPF(){const T={};
@@ -466,23 +488,29 @@ function met(X){const {c,v}=X;const N=250,L=c.length;if(L<N+40)return null;const
  const d=c.slice(1).map((x,i)=>x/c[i]-1),m=avg(d),hits={};[10,15,20,25].forEach(t=>hits[t]=r.filter(x=>x>=t/100).length/r.length);let pk=0,dd=0;c.forEach(x=>{pk=Math.max(pk,x);dd=Math.min(dd,x/pk-1)});
  const lq=avg(c.slice(-60).map((x,i)=>x*v[L-60+i]));
  return{last,below:1-last/hi,trend:last>avg(c.slice(-200)),mom:last/c[L-126]-1,vol:Math.sqrt(avg(d.map(x=>(x-m)**2)))*Math.sqrt(252),hits,loss:r.filter(x=>x<0).length/r.length,worst:Math.min(...r),dd,liq:lq,t:Date.now(),...backtest(c),...(X.o?evNow(X):{})}}
-async function universe(){if(S.u==='my')return myList();const us=S.m==='us',K=uniKey();let u=J(K,[]);if(u.length>200&&Date.now()-(+ls(K+'t')||0)<864e5)return u;
- try{const nu=us?await usUni():S.m==='bse'?await bseOnly():await inUni();if(nu.length>200){u=nu;ls(K,JSON.stringify(u));ls(K+'t',Date.now());ls('nm',JSON.stringify(NM))}}catch(e){}
- if(u.length<200)$('st').textContent='Could not load the full list. Check internet, or add symbols in Settings.';return u.length?u:myList()}
+async function universe(){if(S.u==='my')return myList();const us=S.m==='us',K=uniKey();let u=J(K,[]),uerr='';if(u.length>200&&Date.now()-(+ls(K+'t')||0)<864e5)return u;$('st').textContent='Loading the '+(us?'US':S.m==='bse'?'BSE':'NSE')+' stock list…';
+ try{const nu=us?await usUni():S.m==='bse'?await bseOnly():await inUni();if(nu.length>200){u=nu;ls(K,JSON.stringify(u));ls(K+'t',Date.now());ls('nm',JSON.stringify(NM))}}catch(e){uerr=String(e&&e.message||e)}
+ if(u.length<200)$('st').textContent='Could not load the full list ('+(uerr||'no answer')+'). Check internet, or add symbols in Settings.';return u.length?u:myList()}
 async function nseDir(){const c=J('nsedir',null);if(c&&c.rows&&c.rows.length>200&&c.rows[0].isin!==undefined&&Date.now()-c.t<12*36e5)return c.rows;
- try{const r=await fetch('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv',{headers:H});if(!r.ok)throw Error('NSE equity directory HTTP '+r.status);const t=await r.text(),rows=[];
+ try{const r=await netFetch('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv',{headers:H},25000);if(!r.ok)throw Error('NSE equity directory HTTP '+r.status);const t=await r.text(),rows=[];
   t.split(/\r?\n/).slice(1).forEach(line=>{if(!line.trim())return;const a=csvl(line),s=(a[0]||'').trim(),name=(a[1]||'').trim(),series=(a[2]||'').trim();if(!/^[A-Z0-9&.-]{1,30}$/.test(s)||!series)return;if(name)NM[s]=name.slice(0,40);rows.push({s,series,isin:(a[6]||'').trim()})});
   if(rows.length>200){ls('nsedir',JSON.stringify({t:Date.now(),rows}));ls('nm',JSON.stringify(NM));return rows}}catch(e){if(c&&c.rows&&c.rows.length>200)return c.rows;throw e}
  throw Error('NSE equity directory returned too few symbols')}
 async function inUni(){return(await nseDir()).filter(r=>/^(EQ|BE|BZ|SM|ST)/.test(r.series)).map(r=>r.s)}
 async function usUni(){const out=[];for(const [url,etf,test] of [['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt',6,3],['https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt',4,6]]){const t=await(await fetch(url,{headers:H})).text();t.split('\n').slice(1).forEach(l=>{const a=l.split('|');if(a.length<7)return;const sym=(a[0]||'').trim();if(a[etf]!=='N'||a[test]!=='N'||!/^[A-Z]{1,5}([.-][A-Z])?$/.test(sym))return;const k='US:'+sym.replace('.','-');NM[k]=(a[1]||'').split(' - ')[0].slice(0,40);out.push(k)})}return[...new Set(out)]}
-async function scan(){if(busy){stop=true;return}busy=true;stop=false;$('go').textContent='Stop scan';$('go').classList.add('stop');
- try{const syms=await universe(),fresh=Date.now()-12*36e5,q=syms.filter(s=>(!MX[s]&&!(ER[s]&&Date.now()-ER[s].t<6048e5))||(MX[s]&&(MX[s].t<fresh||MX[s].bt===undefined||MX[s].nw===undefined))),rg=S.u==='my'?'5y':'2y';let d=0;
- if(!q.length)$('st').textContent='Everything is up to date';
- await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length&&!stop){const s=q.shift();try{const m=met(await hist(s,rg));if(m){MX[s]=m;delete ER[s]}else ER[s]={r:'new',t:Date.now()}}catch(e){ER[s]={r:'nodata',t:Date.now()}}d++;
-  if(d%25===0){$('st').textContent='Scanning '+d+' of '+(d+q.length);$('bar').style.width=d/(d+q.length)*100+'%';draw()}}}));
- ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));if(!stop&&syms.length)$('st').textContent='Updated '+new Date().toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});else if(stop)$('st').textContent='Scan stopped. Results so far are saved.'}
- catch(e){$('st').textContent='Something went wrong. Tap Scan now.'}
+let SCAN_NOTE='';
+async function scan(){if(busy){stop=true;return}busy=true;stop=false;SCAN_NOTE='';$('go').textContent='Stop scan';$('go').classList.add('stop');$('bar').style.width='2%';$('st').textContent='Starting scan… loading the stock list';
+ try{const syms=await universe();$('st').textContent='Found '+syms.length+' stocks. Checking which need fresh prices…';
+  const fresh=Date.now()-12*36e5,q=syms.filter(s=>(!MX[s]&&!(ER[s]&&Date.now()-ER[s].t<6048e5))||(MX[s]&&(MX[s].t<fresh||MX[s].bt===undefined||MX[s].nw===undefined))),rg=S.u==='my'?'5y':'2y',total=q.length;let d=0,okN=0,newN=0,nodN=0,retN=0;
+  if(!total){$('st').textContent='Everything is up to date'}
+  await Promise.all(Array.from({length:4},async()=>{while(q.length&&!stop){const s=q.shift();
+   try{const m=met(await hist(s,rg));if(m){MX[s]=m;delete ER[s];okN++}else{ER[s]={r:'new',t:Date.now()};newN++}}
+   catch(e){if(e&&e.transient)retN++;else{ER[s]={r:'nodata',t:Date.now()};nodN++}}
+   d++;if(d%8===0||d===total){$('st').textContent='Downloading prices '+d+' of '+total+' · analysed '+okN+' · too new '+newN+' · no data '+nodN+' · retry later '+retN+(NETWAIT>Date.now()?' · slowing down (Yahoo rate limit)':'');$('bar').style.width=Math.max(2,d/total*100)+'%';if(d%100===0){ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER))}if(d%25===0)draw()}
+   await sleep(80)}}));
+  ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));
+  SCAN_NOTE=stop?'Scan stopped. Results so far are saved.':'Last scan '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+': '+okN+' analysed'+(retN?', '+retN+' could not be loaded because of network or Yahoo rate limits. Tap Scan now again to retry only those.':'.')}
+ catch(e){SCAN_NOTE='Scan problem: '+String(e&&e.message||e)+'. Tap Scan now to try again.'}
  busy=false;$('bar').style.width='0';$('go').textContent='Scan now';$('go').classList.remove('stop');draw()}
 let POOLS={tony:{},steve:{}};
 const uniKey=()=>S.m==='us'?'uniu':S.m==='bse'?'unib':'uni2';
@@ -492,11 +520,11 @@ function rows(ex){POOLS={tony:evPool('tony'),steve:evPool('steve')};const us=S.m
  return a.concat(u.filter(s=>!MX[s]).map(s=>({s,ns:true,v:'ns',last:Q[s]?Q[s].p:0,sc:-1})))}
 function verdict(x){const US=NSY(x.s),pen=x.last<(US?5:20),low=x.liq<(US?5e6:1e6),w=[];
  const bad=(!x.trend&&x.mom<-.05)||x.loss>.55||x.dd<-.65||(pen&&x.vol>.6);
- const nw=x.nw||null,tn=!!(nw&&nw.tony),sv=!!(nw&&nw.steve),qg2=(P,e)=>!!(P&&P.ready&&P.mean>=.05&&e&&e.n>=6&&(e.s+15*P.mean)/(e.n+15)>=.1);
+ const nw=x.nw||null,tn=!!(nw&&nw.tony),sv=!!(nw&&nw.steve),qg2=(P,e)=>{const G=gp();return !!(P&&P.ready&&P.mean>=G.pool&&e&&e.n>=G.minN&&(e.s+15*P.mean)/(e.n+15)>=G.post)};
  x.src=[tn?'Tony':null,sv?'Steve':null].filter(Boolean);x.pen=pen;
  x.valid=!!((tn&&qg2(POOLS.tony,x.ev&&x.ev.tony))||(sv&&qg2(POOLS.steve,x.ev&&x.ev.steve)));
  const active=!!(nw&&(tn||sv)&&x.trend&&!pen&&!low);
- x.v=bad?'avoid':active?(x.valid?'buy':'pend'):'wait';{const P2=tn?POOLS.tony:POOLS.steve,e2=tn?(x.ev&&x.ev.tony):(x.ev&&x.ev.steve);x.pcode=(x.v==='pend')?(!P2.ready?'pool_na':P2.mean<0?'pool_neg':P2.mean<.05?'pool_small':(!e2||e2.n<6)?'stock_few':'stock_weak'):''}
+ x.v=bad?'avoid':active?(x.valid?'buy':'pend'):'wait';{const P2=tn?POOLS.tony:POOLS.steve,e2=tn?(x.ev&&x.ev.tony):(x.ev&&x.ev.steve);x.pcode=(x.v==='pend')?(!P2.ready?'pool_na':P2.mean<0?'pool_neg':P2.mean<gp().pool?'pool_small':(!e2||e2.n<gp().minN)?'stock_few':'stock_weak'):''}
  w.push(x.trend?'Price is above its 200-day average':'Price is below its 200-day average');w.push((x.mom>=0?'Up ':'Down ')+p(Math.abs(x.mom))+' in the last 6 months');
  if(!nw)w.push('Saved before the new rules existed: scan again to update this stock.');
  else{w.push(tn?'Tony swing rule is ACTIVE today (trend, momentum, RSI, MACD, Supertrend, volume agree)':'Tony swing rule is not active today');w.push(sv?'Steve delivery rule is ACTIVE today (long-term trend, strength near highs, breakout or pullback)':'Steve delivery rule is not active today');
@@ -510,8 +538,8 @@ const erTxt=s=>ER[s]?(ER[s].r==='new'?'Too new to analyse (needs about 14 months
 const pxs=x=>x.last?CU(x.s)+x.last.toFixed(x.last<100||NSY(x.s)?2:0):'–';
 function allStatusLine(a,PT,PS){if(busy||(S.u!=='all'&&S.u!=='my'))return;const us=S.m==='us',U=S.u==='my'?myList():J(uniKey(),[]);if(!U.length)return;
  let an=0,nw=0,nd=0,rest=0;U.forEach(s=>{if(MX[s])an++;else if(ER[s]&&ER[s].r==='new')nw++;else if(ER[s])nd++;else rest++});
- const ev=k=>{const P=k==='t'?PT:PS;return P.ready?(RX(P.mean)+' avg over '+P.n+' trades'):'not measured yet'};
- $('st').innerHTML='<b>'+U.length+'</b> listed · <b>'+an+'</b> analysed · '+nw+' too new (under about 14 months of prices) · '+nd+' no price data · '+rest+' not scanned yet.<br>Buy zone = a Tony or Steve rule is active today AND has a positive measured edge. Pending = a rule is active but the evidence is not strong enough. Tony rule: '+ev('t')+'. Steve rule: '+ev('s')+'.'+pendTxt(a.filter(x=>x.v==='pend').map(x=>({st:{key:'pending'},pcode:x.pcode})))}
+ const nBuy=a.filter(x=>!x.ns&&x.v==='buy').length,nPend=a.filter(x=>!x.ns&&x.v==='pend').length,f=n=>n.toLocaleString('en-IN');
+ $('st').innerHTML=(SCAN_NOTE?'<div>'+esc(SCAN_NOTE)+'</div>':'')+'<div style="margin-top:4px"><b>'+f(U.length)+'</b> listed → <b>'+f(an)+'</b> analysed → <b>'+f(nBuy+nPend)+'</b> rule active → <b>'+f(nBuy)+'</b> proven (Buy zone)</div><div>'+f(nw)+' too new (under about 14 months of prices) · '+f(nd)+' no price data · '+f(rest)+' not downloaded yet'+(rest?' (tap Scan now to continue)':'')+'</div><div style="margin-top:4px">'+whyNoBuy(nBuy,nPend,PT,PS)+pendTxt(a.filter(x=>x.v==='pend').map(x=>({st:{key:'pending'},pcode:x.pcode})))+'</div>'}
 function draw(){const a=rows(),cnt={all:a.length,buy:0,pend:0,wait:0,avoid:0,pen:0,ns:0,fail:0};a.forEach(x=>{if(x.ns){if(ER[x.s])cnt.fail++;else cnt.ns++;return}cnt[x.v]++;if(x.pen)cnt.pen++});allStatusLine(a,POOLS.tony,POOLS.steve);
  const F=[['all','All'],['buy','Buy zone'],['pend','Pending'],['wait','Wait'],['avoid','Avoid'],['pen','Penny'],['ns','Not scanned'],['fail','Too new / no data']];
  $('chips').innerHTML=F.map(f=>`<button class="chip ${S.f===f[0]?'on':''}" data-f="${f[0]}">${f[1]} ${cnt[f[0]]}</button>`).join('');
@@ -532,8 +560,8 @@ function planHtml(x,c){const pl=x.pl,b=x.bt;if(!pl)return'';const m=n=>rc(n,c),p
  if(pl.state==='weak')return`<div class="plan dim"><h4>Wait: momentum is negative</h4><p>Price is above its long-term average but has fallen over 6 months. Look again when the 6-month move turns positive.</p>${foot}</div>`;
  return`<div class="plan dim"><h4>No entry: downtrend</h4><p>Price is below its 200-day average. Look again if it closes above ${m(pl.m200)}.</p>${foot}</div>`}
 async function analyse(s){rememberDetailList(s);$('shc').innerHTML=`<div class="big">${disp(s)}</div><p class="note">Analysing past prices and the live price…</p>${detailNavMarkup()}<button class="sec" id="cl">Close</button>`;$('sh').classList.add('on');bindDetailNav();$('cl').onclick=()=>$('sh').classList.remove('on');
- try{const [hh,q]=await Promise.all([hist(s,'5y'),quote(s)]);if(q)Q[s]=q;const m=met(hh);if(!m){ER[s]={r:'new',t:Date.now()};ls('er',JSON.stringify(ER));$('shc').innerHTML=`<div class="big">${disp(s)}</div><p class="note">Not enough price history to analyse this stock yet (needs about 14 months).</p>${detailNavMarkup()}<button class="sec" id="cl">Close</button>`;bindDetailNav();$('cl').onclick=()=>$('sh').classList.remove('on');return}MX[s]=m;delete ER[s];ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));draw();openStock(s)}
- catch(e){ER[s]={r:'nodata',t:Date.now()};$('shc').innerHTML=`<div class="big">${disp(s)}</div><p class="note">Could not load this stock. Check the spelling (NSE examples: M&M, BAJAJ-AUTO, TATAMOTORS) and your internet, then try again.</p>${detailNavMarkup()}<button class="sec" id="cl">Close</button>`;bindDetailNav();$('cl').onclick=()=>$('sh').classList.remove('on')}}
+ try{const [hh,q]=await Promise.all([hist(s,'5y'),quote(s)]);if(q)Q[s]=q;const m=met(hh);if(!m){ER[s]={r:'new',t:Date.now()};ls('er2',JSON.stringify(ER));$('shc').innerHTML=`<div class="big">${disp(s)}</div><p class="note">Not enough price history to analyse this stock yet (needs about 14 months).</p>${detailNavMarkup()}<button class="sec" id="cl">Close</button>`;bindDetailNav();$('cl').onclick=()=>$('sh').classList.remove('on');return}MX[s]=m;delete ER[s];ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));draw();openStock(s)}
+ catch(e){if(!(e&&e.transient))ER[s]={r:'nodata',t:Date.now()};$('shc').innerHTML=`<div class="big">${disp(s)}</div><p class="note">'+((e&&e.transient)?'The data server did not answer (network or rate limit). Try again in a minute.':'Could not load this stock. Check the spelling (NSE examples: M&M, BAJAJ-AUTO, TATAMOTORS).')+'</p>${detailNavMarkup()}<button class="sec" id="cl">Close</button>`;bindDetailNav();$('cl').onclick=()=>$('sh').classList.remove('on')}}
 function openStock(s){rememberDetailList(s);const x=rows(s).find(r=>r.s===s);if(!x)return;if(x.ns){analyse(s);return}const f=FD[s],c=CU(s),us=NSY(s),plan=rulesHtml(x);
  $('shc').innerHTML=`<div class="big">${disp(s)} <span class="px">${c}${x.last.toFixed(2)}</span></div>${NM[s]?'<div class="sub">'+esc(NM[s])+'</div>':''}<span class="pill vd ${x.v}">${VL[x.v]}</span>${plan}<ul>${x.w.map(t=>`<li>${t}</li>`).join('')}</ul>
  <div class="grid"><div><small>Below 52-week high</small><b>${p(x.below)}</b></div><div><small>Worst 12 months</small><b style="color:var(--dn)">${p(x.worst)}</b></div><div><small>Biggest fall from a peak</small><b>${p(x.dd)}</b></div><div><small>Yearly ups and downs</small><b>${p(x.vol)}</b></div>${us?'':`<div><small>P/E</small><b>${f?f['Stock P/E']||'–':'…'}</b></div><div><small>ROE / ROCE</small><b>${f?(f['ROE']||'–')+' / '+(f['ROCE']||'–'):'…'}</b></div>`}</div>
@@ -718,16 +746,17 @@ function evPool(kind){let n=0,s=0,q=0,w=0,k=0;const add=e=>{if(e&&e.n>0){n+=e.n;
  else{const S2=EVS[kind]||{},seen={};for(const sym in S2){add(S2[sym]);seen[sym]=1}for(const sym in MX){if(!seen[sym]&&MX[sym]&&MX[sym].ev)add(MX[sym].ev[kind])}}
  const m=n?s/n:0;return{n,k,mean:m,sd:n>1?Math.sqrt(Math.max(0,q/n-m*m)):1,p1:n?w/n:0,ready:n>=150&&k>=20}}
 const RX=x=>(x>=0?'+':'')+x.toFixed(2)+'R';
-function edgeGate(kind,b){const P=evPool(kind),K0=15,pt='Across '+P.k+' stocks this rule made '+P.n+' past trades, averaging '+RX(P.mean)+' per trade after costs.';
+const gp=()=>EVLVL==='balanced'?{pool:0,post:.03,minN:5}:{pool:.05,post:.1,minN:6};
+function edgeGate(kind,b){const P=evPool(kind),G=gp(),K0=15,pt='Across '+P.k+' stocks this rule made '+P.n+' past trades, averaging '+RX(P.mean)+' per trade after costs.';
  if(!b)return{level:'pending',code:'nobt',P,why:['The back-test could not run on this data.']};
  if(!P.ready)return{level:'pending',code:'pool_na',P,why:['The strategy has not been measured on enough stocks yet ('+P.n+' trades across '+P.k+' stocks; it needs 150 across 20). Run the scan so the app can measure it.']};
  if(P.mean<0)return{level:'fail',code:'pool_neg',P,why:[pt+' That is a losing rule in the data scanned, so the app will not call it a BUY.']};
- if(P.mean<.05)return{level:'pending',code:'pool_small',P,why:[pt+' The edge is too small to trust (needs +0.05R or more).']};
- if(b.n<6)return{level:'pending',code:'stock_few',P,why:['Only '+b.n+' past setups on this stock: too few to confirm it behaves like the strategy average.']};
+ if(P.mean<G.pool)return{level:'pending',code:'pool_small',P,why:[pt+' The edge is too small to trust (needs '+RX(G.pool)+' or more).']};
+ if(b.n<G.minN)return{level:'pending',code:'stock_few',P,why:['Only '+b.n+' past setups on this stock: too few to confirm it behaves like the strategy average.']};
  const m=(b.s+K0*P.mean)/(b.n+K0);
- if(m<.1)return{level:'fail',code:'stock_weak',P,m,why:['This stock\'s own history ('+b.n+' setups, '+RX(b.s/b.n)+' per trade) pulls the expected result down to '+RX(m)+', below the +0.10R needed.']};
+ if(m<G.post)return{level:'fail',code:'stock_weak',P,m,why:['This stock\'s own history ('+b.n+' setups, '+RX(b.s/b.n)+' per trade) pulls the expected result down to '+RX(m)+', below the '+RX(G.post)+' needed.']};
  if(b.test.n>=5&&b.test.mean<0)return{level:'fail',code:'faded',P,m,why:['The latest '+b.test.n+' setups on this stock lost on average ('+RX(b.test.mean)+'): the edge may have faded.']};
- return{level:'valid',P,m,why:[pt+' With this stock\'s own '+b.n+' setups, the expected result is '+RX(m)+' per trade.']}}
+ return{level:'valid',tier:EVLVL,P,m,why:[pt+' With this stock\'s own '+b.n+' setups, the expected result is '+RX(m)+' per trade.']}}
 const STL={buy:['BUY · ENTRY CONFIRMED','buy'],zone:['BUY ZONE · WAIT FOR ENTRY','buy'],pending:['BUY ZONE · VALIDATION PENDING','hold'],wait:['WAIT','hold'],avoid:['AVOID','hold'],missed:['MISSED · DO NOT CHASE','hold'],data:['DATA UNAVAILABLE','hold']};
 const stObj=(k,d)=>({key:k,label:STL[k][0],kind:STL[k][1],detail:d});
 function classifyR(R){const kind=R.kind||'tony',b=R.bt,g=b?edgeGate(kind,b):{level:'pending',why:['The back-test could not run on this data.']},why=R.why||[],caution=R.caution||[],reasons=[];let st;
@@ -740,7 +769,7 @@ function classifyR(R){const kind=R.kind||'tony',b=R.bt,g=b?edgeGate(kind,b):{lev
  else if(g.level==='pending')st=stObj('pending',g.why[0]);
  else st=stObj('pending',g.why[0]);
  (g.why||[]).forEach(x=>{if(!reasons.includes(x))reasons.push(x)});caution.forEach(x=>{if(!reasons.includes(x))reasons.push(x)});
- R.pcode=st.key==='pending'?((why.length&&R.dir==='BULLISH'&&R.status!=='missed')?'plan':(g.level==='valid'?(caution.length?'caution':'quality'):(g.code||'nobt'))):'';R.gate=g;R.st=st;R.vd={ok:st.key==='buy'||st.key==='zone',why:reasons};
+ if((st.key==='buy'||st.key==='zone')&&g.tier==='balanced')st.detail+=' Evidence level: balanced (moderate confidence).';R.pcode=st.key==='pending'?((why.length&&R.dir==='BULLISH'&&R.status!=='missed')?'plan':(g.level==='valid'?(caution.length?'caution':'quality'):(g.code||'nobt'))):'';R.gate=g;R.st=st;R.vd={ok:st.key==='buy'||st.key==='zone',why:reasons};
  R.cls=R.vd.ok?'BULLISH':(R.dir==='BEARISH'&&!why.length?'BEARISH':R.dir==='NEUTRAL'?'NEUTRAL':'NO TRADE');return R}
 function finish(R,X,sw,kind){R.kind=kind||(sw?'tony':'tonyI');let b=null;try{b=btSummary(X,sw,R.kind)}catch(e){}
  R.bt=b;if(b){const rec={n:b.n,s:b.s,q:b.q,w:b.w,t:Date.now()};if(R.kind==='tonyI'){EVI[R.sym]=rec;ls('evi',JSON.stringify(EVI))}else{(EVS[R.kind]=EVS[R.kind]||{})[R.sym]=rec;ls('evs',JSON.stringify(EVS))}}
@@ -877,8 +906,8 @@ async function scanTonyTop25(){
   const cache=J('tonyNseDailyCache',{}),now=Date.now(),pending=[];
   for(const s of syms){const c=cache[s];if(c&&now-c.at<30*60*1000){if(c.v)dailyCandidates.push({s,...c.v});else skipN[c.r||'short']=(skipN[c.r||'short']||0)+1}else pending.push(s)}
   $('tsTopStatus').textContent='Full NSE scan: '+syms.length+' EQ stocks · daily liquidity/trend screen · '+pending.length+' need fresh data.';
-  const q=pending.slice(),workers=Array.from({length:4},async()=>{while(q.length&&!TONY_FULL_STOP){const s=q.shift();try{const h=await hist(s,'2y'),v=tonyDailyPrefilterScore(h);try{const m=met(h);if(m){MX[s]=m;delete ER[s]}else ER[s]={r:'new',t:Date.now()}}catch(e2){}if(v&&!v.skip){dailyCandidates.push({s,...v});cache[s]={at:Date.now(),v}}else{const why=v?v.skip:'short';cache[s]={at:Date.now(),v:null,r:why};skipN[why]=(skipN[why]||0)+1};}catch(e){errors++}done++;if(done%20===0){ls('tonyNseDailyCache',JSON.stringify(cache));ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));$('tsTopStatus').textContent='Scanning all NSE EQ stocks · daily screen '+done+'/'+pending.length+' · eligible '+dailyCandidates.length+' · data errors '+errors;$('tsTopScan').textContent='Stop scan';}await sleep(180)}});
-  await Promise.all(workers);ls('tonyNseDailyCache',JSON.stringify(cache));ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));
+  const q=pending.slice(),workers=Array.from({length:4},async()=>{while(q.length&&!TONY_FULL_STOP){const s=q.shift();try{const h=await hist(s,'2y'),v=tonyDailyPrefilterScore(h);try{const m=met(h);if(m){MX[s]=m;delete ER[s]}else ER[s]={r:'new',t:Date.now()}}catch(e2){}if(v&&!v.skip){dailyCandidates.push({s,...v});cache[s]={at:Date.now(),v}}else{const why=v?v.skip:'short';cache[s]={at:Date.now(),v:null,r:why};skipN[why]=(skipN[why]||0)+1};}catch(e){errors++}done++;if(done%20===0){ls('tonyNseDailyCache',JSON.stringify(cache));ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));$('tsTopStatus').textContent='Scanning all NSE EQ stocks · daily screen '+done+'/'+pending.length+' · eligible '+dailyCandidates.length+' · data errors '+errors;$('tsTopScan').textContent='Stop scan';}await sleep(180)}});
+  await Promise.all(workers);ls('tonyNseDailyCache',JSON.stringify(cache));ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));
   if(TONY_FULL_STOP){$('tsTopStatus').textContent='Scan stopped after '+done+' new daily checks. Partial cache retained; tap Scan to continue.';return}
   dailyCandidates.sort((a,b)=>b.score-a.score);const shortlist=dailyCandidates.slice(0,TONY_PREFILTER_LIMIT);
   $('tsTopStatus').textContent='Daily screen complete: '+syms.length+' symbols (NSE EQ + BSE-only) · '+dailyCandidates.length+' passed (price ≥ ₹20, daily turnover ≥ ₹1 crore) · excluded: '+(skipN.liquidity||0)+' illiquid, '+(skipN.penny||0)+' under ₹20, '+(skipN.short||0)+' too new · '+errors+' no data · deeper check on top '+shortlist.length+'.';
@@ -928,11 +957,12 @@ function drawSteve(){
 }
 const PRI={buy:6,zone:5,pending:4,wait:3,missed:2,avoid:1,data:0};
 function funnel(syms){let an=0,nw=0,nd=0,rest=0;syms.forEach(s=>{if(MX[s])an++;else if(ER[s]&&ER[s].r==='new')nw++;else if(ER[s])nd++;else rest++});return{total:syms.length,an,nw,nd,rest}}
-async function dailyPass(syms,isStop,progress){const fresh=Date.now()-12*36e5,q=syms.filter(s=>(!MX[s]&&!(ER[s]&&Date.now()-ER[s].t<6048e5))||(MX[s]&&(MX[s].t<fresh||MX[s].nw===undefined))),total=q.length;let done=0,errors=0;
+let DP_RETRY=0;
+async function dailyPass(syms,isStop,progress){DP_RETRY=0;const fresh=Date.now()-12*36e5,q=syms.filter(s=>(!MX[s]&&!(ER[s]&&Date.now()-ER[s].t<6048e5))||(MX[s]&&(MX[s].t<fresh||MX[s].nw===undefined))),total=q.length;let done=0,errors=0;
  await Promise.all(Array.from({length:4},async()=>{while(q.length&&!isStop()){const s=q.shift();
-  try{const m=met(await hist(s,'2y'));if(m){MX[s]=m;delete ER[s]}else ER[s]={r:'new',t:Date.now()}}catch(e){ER[s]={r:'nodata',t:Date.now()};errors++}
-  done++;if(done%20===0){ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));progress(done,total)}await sleep(150)}}));
- ls('mx',JSON.stringify(MX));ls('er',JSON.stringify(ER));return{total,done,errors}}
+  try{const m=met(await hist(s,'2y'));if(m){MX[s]=m;delete ER[s]}else ER[s]={r:'new',t:Date.now()}}catch(e){if(e&&e.transient)DP_RETRY++;else{ER[s]={r:'nodata',t:Date.now()};errors++}}
+  done++;if(done%20===0){ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));progress(done,total)}await sleep(150)}}));
+ ls('mx',JSON.stringify(MX));ls('er2',JSON.stringify(ER));return{total,done,errors}}
 async function scanSteve(){
  if(STEVE_BUSY)return;
  STEVE_BUSY=true;STEVE_STOP=false;STEVE_RESULTS=[];STEVE_FILTER='all';$('steveScan').textContent='Stop Steve scan';$('steveStatus').textContent='Loading NSE directory…';drawSteve();
@@ -940,7 +970,7 @@ async function scanSteve(){
  try{
   const dir=await nseDir(),nse=dir.filter(r=>r.series==='EQ').map(r=>r.s).sort(),bse=(await bseOnly()).sort(),syms=nse.concat(bse);if(!nse.length)throw Error('NSE EQ universe unavailable');
   $('steveStatus').textContent='NSE: '+dir.length+' listed · '+nse.length+' EQ-series scanned · '+(dir.length-nse.length)+' other series excluded · '+BSE_NOTE+'. Refreshing daily data…';
-  const pr=await dailyPass(syms,()=>STEVE_STOP,(d,t)=>{const f=funnel(syms);$('steveStatus').textContent='Steve daily data '+d+'/'+t+' · analysed '+f.an+' of '+syms.length+' EQ symbols · too new '+f.nw+' · no data '+f.nd});
+  const pr=await dailyPass(syms,()=>STEVE_STOP,(d,t)=>{const f=funnel(syms);$('steveStatus').textContent='Steve daily data '+d+'/'+t+' · analysed '+f.an+' of '+syms.length+' EQ symbols · too new '+f.nw+' · no data '+f.nd+' · retry later '+DP_RETRY});
   if(STEVE_STOP){$('steveStatus').textContent='Steve scan stopped; completed daily data is saved. Tap scan to continue.';return}
   try{await loadDelivery()}catch(e){}const F=funnel(syms),PS=evPool('steve'),edge=s=>{const e=MX[s].ev&&MX[s].ev.steve||{n:0,s:0};return(e.s+15*PS.mean)/(e.n+15)};
   const act=syms.filter(s=>{const m=MX[s];return m&&m.nw&&m.nw.steve&&m.liq>=1e6&&m.last>=20}).sort((a,b)=>edge(b)-edge(a));
@@ -1101,7 +1131,7 @@ $('advRun').onclick=async()=>{await advisorReview();syncHoldingPlans();ledgerUpd
 /* ===== BSE coverage, NSE delivery %, Zerodha (read-only), test push, signal log ===== */
 let BSE_NOTE='BSE list not loaded yet';
 async function bseDir(){const c=J('bsedir',null);if(c&&c.rows&&c.rows.length>300&&Date.now()-c.t<12*36e5)return c.rows;
- const r=await fetch('https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active',{headers:{'User-Agent':'Mozilla/5.0',Referer:'https://www.bseindia.com/',Origin:'https://www.bseindia.com',Accept:'application/json'}});
+ const r=await netFetch('https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active',{headers:{'User-Agent':'Mozilla/5.0',Referer:'https://www.bseindia.com/',Origin:'https://www.bseindia.com',Accept:'application/json'}},25000);
  if(!r.ok)throw Error('BSE list HTTP '+r.status);const j=await r.json(),arr=Array.isArray(j)?j:(j&&j.Table)||[],rows=[];
  arr.forEach(o=>{const code=String(o.SCRIP_CD||o.scrip_cd||'').trim(),grp=String(o.GROUP||o.Group||o.scrip_grp||'').trim().toUpperCase(),isin=String(o.ISIN_NUMBER||o.ISIN_No||o.ISIN||'').trim(),name=String(o.Scrip_Name||o.scrip_name||o.Issuer_Name||'').trim(),id=String(o.scrip_id||o.SCRIP_ID||'').trim();if(/^\d{6}$/.test(code))rows.push({code,grp,isin,name,id})});
  if(rows.length<=300)throw Error('BSE list returned too few rows');ls('bsedir',JSON.stringify({t:Date.now(),rows}));return rows}
@@ -1114,7 +1144,7 @@ let DELIV=J('deliv',null);
 async function loadDelivery(){if(DELIV&&DELIV.map&&Date.now()-DELIV.t<6*36e5)return DELIV;
  for(let back=0;back<=6;back++){const d=new Date(Date.now()+19800000-back*864e5),w=d.getUTCDay();if(w===0||w===6)continue;
   const ds=String(d.getUTCDate()).padStart(2,'0')+String(d.getUTCMonth()+1).padStart(2,'0')+d.getUTCFullYear();
-  try{const r=await fetch('https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_'+ds+'.csv',{headers:H});if(!r.ok)continue;const lines=(await r.text()).split(/\r?\n/);if(lines.length<100)continue;
+  try{const r=await netFetch('https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_'+ds+'.csv',{headers:H},25000);if(!r.ok)continue;const lines=(await r.text()).split(/\r?\n/);if(lines.length<100)continue;
    const hd=csvl(lines[0]).map(x=>x.trim().toUpperCase()),iS=hd.indexOf('SYMBOL'),iSe=hd.indexOf('SERIES'),iP=hd.indexOf('DELIV_PER');if(iS<0||iP<0)continue;
    const map={};for(let k=1;k<lines.length;k++){if(!lines[k])continue;const a=csvl(lines[k]);if((a[iSe]||'').trim()!=='EQ')continue;const q=parseFloat(a[iP]);if(isFinite(q))map[(a[iS]||'').trim()]={p:q}}
    if(Object.keys(map).length>300){DELIV={t:Date.now(),date:d.toISOString().slice(0,10),map};try{ls('deliv',JSON.stringify(DELIV))}catch(e){}return DELIV}}catch(e){}}
@@ -1123,14 +1153,47 @@ async function loadDelivery(){if(DELIV&&DELIV.map&&Date.now()-DELIV.t<6*36e5)ret
 async function pushPost(path,body){const token=localStorage.getItem('stock_fcm_token')||'';if(!token)throw Error('Push registration is not ready yet. Open Settings > Push notifications and tap Refresh.');
  const r=await fetch(STOCK_PUSH_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...(body||{})})}),d=await r.json().catch(()=>({}));
  if(!r.ok){const e=Error(d.error||('HTTP '+r.status));e.code=d.code;throw e}return d}
-$('sendTestPush').onclick=async()=>{const s=$('pushWorkerStatus');s.textContent='Sending a test notification…';try{await pushPost('/test-me');s.textContent='Test sent. It should arrive within seconds. Test with the app open, in the background, closed and with the phone locked.'}catch(e){s.textContent='Test failed: '+String(e.message||e)}};
-const kiteMsg=t=>{$('kiteStatus').textContent=t};
-$('kiteConnect').onclick=async()=>{try{kiteMsg('Opening Zerodha login…');const d=await pushPost('/kite/login-url');window.open(d.url,'_blank');kiteMsg('Log in on the Zerodha page and approve access (read-only), then return here and tap Import holdings.')}catch(e){kiteMsg(String(e.message||e))}};
-$('kiteImport').onclick=async()=>{try{kiteMsg('Reading holdings from Zerodha…');const d=await pushPost('/kite/holdings'),keep=HOLD.filter(h=>h.src!=='kite'),have=new Set(keep.map(h=>h.s));let n=0,skip=0;const add=[];
-  d.holdings.forEach(x=>{const ex=String(x.exchange).toUpperCase();if(ex!=='NSE'&&ex!=='BSE')return;let sym=x.symbol.toUpperCase().replace(/-(BE|BZ|SM|ST)$/,'');const key=ex==='BSE'?'BO:'+sym:sym;if(have.has(key)){skip++;return}add.push({s:key,q:x.qty,bp:x.avg,tg:15,sl:8,hp:Math.max(x.last||0,x.avg),d:new Date().toISOString().slice(0,10),src:'kite'});n++});
-  HOLD=keep.concat(add);saveH();drawPF();kiteMsg('Imported '+n+' holding(s) from Zerodha at '+new Date().toLocaleTimeString()+(skip?' ('+skip+' already entered by you were kept as they are)':'')+'. Prices and average cost come from your broker; BSE symbols are best-effort. Read-only: no order can be placed from this app.')}catch(e){kiteMsg(String(e.message||e))}};
-$('kiteFunds').onclick=async()=>{try{const d=await pushPost('/kite/funds');kiteMsg('Zerodha equity funds: net '+rc(d.equity.net,'₹')+' · available cash '+rc(d.equity.cash,'₹')+' (as of '+new Date(d.asOf).toLocaleTimeString()+')')}catch(e){kiteMsg(String(e.message||e))}};
-$('kiteDisconnect').onclick=async()=>{try{await pushPost('/kite/disconnect');kiteMsg('Disconnected. The stored Zerodha session was deleted.')}catch(e){kiteMsg(String(e.message||e))}};
+$('sendTestPush').onclick=async()=>{const s=$('pushWorkerStatus');s.textContent='Sending a test notification…';try{await pushPost('/test-me');s.textContent='Test sent. It should arrive within seconds. Test with the app open, in the background, closed and with the phone locked.'}catch(e){s.textContent='Test failed: '+String(e.message||e)}};/* ===== plain-English reasons, evidence level, connection check, notification check ===== */
+function whyNoBuy(nBuy,nPend,PT,PS){if(nBuy>0)return nBuy+' stock(s) have an active rule AND a proven edge. Open one for the entry, stop and targets.';
+ if(!(PT.ready||PS.ready))return 'The strategies have not been measured yet. Let the scan finish first.';
+ const need=gp().pool,best=Math.max(PT.ready?PT.mean:-9,PS.ready?PS.mean:-9);
+ if(best<need)return '<b>Why no BUY:</b> neither strategy is proven right now. Over the stocks scanned, Tony averages '+RX(PT.mean)+' and Steve '+RX(PS.mean)+' per trade after costs, and a BUY needs at least '+RX(need)+'. Not buying is the safe answer. '+nPend+' stock(s) have an active rule but are not proven.';
+ return '<b>Why no BUY:</b> '+nPend+' stock(s) have an active rule, but each stock\'s own history does not confirm it well enough (see the Pending reasons).'}
+function evSetLevel(l){EVLVL=l==='balanced'?'balanced':'strict';ls('evl',EVLVL);document.querySelectorAll('#evl .chip').forEach(b=>b.classList.toggle('on',b.dataset.l===EVLVL));
+ try{STEVE_RESULTS.forEach(x=>{if(x.R&&!(x.R.bad&&x.R.bad.length))classifyR(x.R)});TONY_SCAN_RESULTS.forEach(x=>{if(x.R&&!(x.R.bad&&x.R.bad.length))classifyR(x.R)});pkRegate()}catch(e){}
+ drawAll();try{drawSteve()}catch(e){}try{if(typeof drawTonyTop25==='function')drawTonyTop25()}catch(e){}}
+$('evl').onclick=e=>{if(e.target.dataset.l)evSetLevel(e.target.dataset.l)};document.querySelectorAll('#evl .chip').forEach(b=>b.classList.toggle('on',b.dataset.l===EVLVL));
+/* ---- connection check ---- */
+let DIAG=[];
+async function runDiag(){const el=$('diagOut');DIAG=[];const paint=()=>{el.textContent=DIAG.map(x=>(x[0]?'✔ ':'✘ ')+x[1]).join('\n')},T=async(name,fn)=>{const t0=Date.now();try{const m=await fn();DIAG.push([true,name+': '+m+' ('+(Date.now()-t0)+' ms)'])}catch(e){DIAG.push([false,name+': '+String(e&&e.message||e)+' ('+(Date.now()-t0)+' ms)'])}paint()};
+ DIAG.push([true,'Started '+new Date().toLocaleString()+' · app online: '+navigator.onLine]);paint();
+ await T('NSE stock list',async()=>{const r=await netFetch('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv',{headers:H},20000);if(!r.ok)throw Error('HTTP '+r.status);const t=await r.text();return (t.split('\n').length-1)+' lines'});
+ await T('Yahoo daily prices (RELIANCE)',async()=>{const j=await yf('RELIANCE','range=5d&interval=1d');const t=j.timestamp;return t.length+' candles, last '+new Date(t[t.length-1]*1000).toISOString().slice(0,10)});
+ await T('Yahoo live price (RELIANCE)',async()=>{const q=await quote('RELIANCE');if(!q)throw Error('no quote');const age=Math.round((Date.now()-q.t)/60000);return '₹'+q.p+', last trade '+age+' min ago'+(mktIN()?(age>3?' → the feed is DELAYED by about '+age+' minutes':' → fresh'):' (market closed)')});
+ await T('BSE stock list',async()=>{const r=await bseDir();return r.length+' rows'});
+ await T('NSE delivery file',async()=>{const d=await loadDelivery();if(!d||!d.map)throw Error('not available');return d.date+', '+Object.keys(d.map).length+' stocks'});
+ await T('Push server',async()=>{const r=await netFetch(STOCK_PUSH_URL+'/health',{},12000);const d=await r.json();if(!d.ok)throw Error('not ok');return 'reachable'});
+ await T('Phone storage',async()=>{let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}return Math.round(n/1024)+' KB of characters used (limit is roughly 5,000 KB)'+(LS_FAIL?'. LAST SAVE FAILED: '+LS_FAIL:'')});
+ await T('Saved scan data',async()=>{const er=Object.values(ER),nw=er.filter(x=>x.r==='new').length;return Object.keys(MX).length+' stocks analysed, '+nw+' too new, '+(er.length-nw)+' no data'});
+ DIAG.push([true,'Network counters this session: ok '+NETSTAT.ok+', not found '+NETSTAT.nf+', temporary failures '+NETSTAT.transient+', rate-limit hits '+NETSTAT.rate]);paint()}
+$('runDiag').onclick=runDiag;
+$('copyDiag').onclick=async()=>{const t=DIAG.map(x=>(x[0]?'OK  ':'FAIL')+' '+x[1]).join('\n')+'\nlast app error: '+(window.__lastErr||'none');try{await navigator.clipboard.writeText(t);$('diagOut').textContent+='\n\nReport copied.'}catch(e){$('diagOut').textContent+='\n\nCould not copy: select the text above manually.'}};
+$('clearScan').onclick=()=>{if(!$('clearScan').dataset.arm){$('clearScan').dataset.arm=1;$('clearScan').textContent='Tap again to erase saved scan data and restart';return}
+ ['mx','er','er2','tonyNseDailyCache','pk','evi','evs','uni2','uni2t','unib','unibt','uniu','uniut','nsedir','bsedir','deliv','steve_top25','nm','n500'].forEach(k=>localStorage.removeItem(k));location.reload()};
+/* ---- notification check ---- */
+async function checkNotifs(){const el=$('notifOut'),L=[],add=(ok,t)=>{L.push((ok?'✔ ':'✘ ')+t);el.textContent=L.join('\n')};
+ const cap=window.Capacitor,Push=cap&&cap.Plugins&&cap.Plugins.PushNotifications,native=!!(cap&&cap.isNativePlatform&&cap.isNativePlatform());
+ add(native,'Running inside the installed Android app: '+(native?'yes':'no. Notifications only work in the installed app, not in a browser.'));if(!native||!Push)return;
+ let perm='unknown';try{perm=(await Push.checkPermissions()).receive}catch(e){}
+ add(perm==='granted','Notification permission: '+perm+(perm==='granted'?'':'. Open Android Settings > Apps > My Stocks > Notifications and allow them.'));
+ const tok=localStorage.getItem('stock_fcm_token')||'';add(!!tok,'Firebase device token: '+(tok?'present':'missing. The build may lack google-services.json, or Google Play services is unavailable. Tap Refresh / retry registration.'));
+ const regErr=localStorage.getItem('stock_fcm_server_registration_error'),regAt=localStorage.getItem('stock_fcm_server_registered_at');add(!regErr&&!!regAt,'Registered with the push server: '+(regErr?'failed ('+regErr+')':(regAt?'yes':'not yet')));
+ let h=null;try{const r=await netFetch(STOCK_PUSH_URL+'/health',{},12000);h=await r.json();add(!!h.ok,'Push server reachable: '+(h.ok?'yes':'no'))}catch(e){add(false,'Push server reachable: no ('+(e.message||e)+'). Check that the Worker is deployed and the URL in the app is right.')}
+ if(tok&&h){try{const m=await pushPost('/monitor-status');add(m.active>0,'Alerts being watched: '+m.active+(m.active>0?'':'. Nothing to alert about yet: alerts are sent only when a BUY / BUY ZONE setup from a Steve or Tony scan, or a holding you added, reaches its price. With no BUY signals there is nothing to send.'));
+   add(!!m.cronSeen,'Worker schedule (Cron Trigger) has run: '+(m.cronSeen?'yes':'no. Add the Cron Trigger from the setup guide, otherwise prices are never checked.'));if(m.lastCheckAt)add(true,'Last price check by the server: '+new Date(m.lastCheckAt).toLocaleString());if(m.lastError)add(false,'Last server error: '+m.lastError)}catch(e){add(false,'Server status: '+(e.message||e))}
+  try{await pushPost('/test-me');add(true,'A test notification was just sent. If nothing appears within a minute, the cause is on the phone: battery optimisation or notification settings for this app.')}catch(e){add(false,'Test notification failed: '+(e.message||e))}}}
+$('checkNotifs').onclick=checkNotifs;
+
 /* ---- signal log export ---- */
 $('copySignalLog').onclick=async()=>{const t=JSON.stringify(LED,null,1),s=$('advSync');try{await navigator.clipboard.writeText(t);s.textContent='Signal log copied ('+LED.length+' signals) with the reasons, data time and evidence behind each.'}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');s.textContent='Signal log copied ('+LED.length+' signals).'}catch(e2){s.textContent='Could not copy the signal log.'}ta.remove()}};
 

@@ -8,11 +8,7 @@ PRIORITY 1  NSE + BSE scanning
            The BSE directory comes from BSE's public API. It was tested only against a mock: if BSE blocks or changes it,
            the status line says "BSE list unavailable ... scanning NSE only". Verify on your phone that the BSE count is non-zero.
 PRIORITY 2  Zerodha Kite Connect
-  DONE     Read-only login, holdings import and funds, via the Cloudflare Worker. API key/secret exist ONLY as Worker secrets.
-           Checksum, daily token expiry, state check, disconnect and "no order route" are covered by scripts/test-worker.mjs.
-  PARTIAL  Needs your Kite Connect app, redirect URL and two secrets (cloudflare/BACKGROUND-MONITOR-SETUP.txt, section G).
-           Not tested against Zerodha's real servers.
-  BY DESIGN No order placement. Adding it would need a separate, explicit, per-order confirmation design.
+  REMOVED  Left out at the owner's request. The app has no broker connection and no order route. Enter holdings by hand.
 PRIORITY 3  Market data
   NOT POSSIBLE  A licensed real-time feed needs a subscription and API key from you. Until then every screen states that prices are
            Yahoo Finance (unofficial, can be delayed 15+ minutes) and every report shows source and timestamp; stale or

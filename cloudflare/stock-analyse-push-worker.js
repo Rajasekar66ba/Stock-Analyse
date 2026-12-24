@@ -582,106 +582,6 @@ async function runBackgroundMonitor(env) {
 }
 
 
-/* ===== Zerodha Kite Connect: READ-ONLY (login, holdings, funds) =====================================
-   Secrets live ONLY here as Cloudflare secrets: KITE_API_KEY and KITE_API_SECRET.
-   The Android app never sees them. There is deliberately NO order-placement route in this Worker. */
-const KITE_API = "https://api.kite.trade";
-const KITE_STATE_PREFIX = "kite_state:";
-const KITE_TOKEN_PREFIX = "kite_token:";
-const kiteConfigured = env => !!(env && env.KITE_API_KEY && env.KITE_API_SECRET);
-const kiteNotConfigured = () => json({ error: "Zerodha is not configured on the server (the KITE_API_KEY and KITE_API_SECRET secrets are missing).", code: "NOT_CONFIGURED" }, 501);
-const htmlPage = (title, body) => new Response(
-  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font-family:system-ui;padding:24px;max-width:480px;margin:auto"><h2>${title}</h2><p>${body}</p></body>`,
-  { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-
-// Kite access tokens stop working around 06:00 IST every day, so keep the stored token until then.
-export function nextKiteExpiryTtl(now = Date.now()) {
-  const ist = new Date(now + 330 * 60_000);
-  let expiry = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 6, 0, 0) - 330 * 60_000;
-  if (expiry <= now + 60_000) expiry += 24 * 60 * 60_000;
-  return Math.max(60, Math.floor((expiry - now) / 1000));
-}
-const kiteHeaders = (env, accessToken) => ({ "X-Kite-Version": "3", authorization: `token ${env.KITE_API_KEY}:${accessToken}` });
-
-async function kiteLoginUrl(request, env) {
-  if (!kiteConfigured(env)) return kiteNotConfigured();
-  const payload = await request.json().catch(() => null);
-  const auth = await requireRegisteredToken(payload, env);
-  if (auth.error) return json({ error: auth.error }, auth.status);
-  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
-  await env.HEALTH.put(KITE_STATE_PREFIX + state, auth.hash, { expirationTtl: 600 });
-  const url = `https://kite.zerodha.com/connect/login?v=3&api_key=${encodeURIComponent(env.KITE_API_KEY)}&redirect_params=${encodeURIComponent("state=" + state)}`;
-  return json({ ok: true, url });
-}
-
-async function kiteCallback(request, env) {
-  if (!kiteConfigured(env)) return htmlPage("Zerodha not configured", "The server has no Kite API credentials.");
-  const q = new URL(request.url).searchParams;
-  const state = q.get("state") || "", requestToken = q.get("request_token") || "";
-  const hash = state ? await env.HEALTH.get(KITE_STATE_PREFIX + state) : null;
-  if (!hash) return htmlPage("Link expired", "This login link is not valid any more. Go back to the app and tap Connect Zerodha again.");
-  await env.HEALTH.delete(KITE_STATE_PREFIX + state);
-  if (q.get("status") !== "success" || !requestToken) return htmlPage("Zerodha login was not completed", "Nothing was connected. Go back to the app to try again.");
-  try {
-    const checksum = await sha256Hex(env.KITE_API_KEY + requestToken + env.KITE_API_SECRET);
-    const response = await fetch(`${KITE_API}/session/token`, {
-      method: "POST",
-      headers: { "X-Kite-Version": "3", "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ api_key: env.KITE_API_KEY, request_token: requestToken, checksum }).toString()
-    });
-    const data = await response.json().catch(() => null);
-    const accessToken = data?.data?.access_token;
-    if (!response.ok || !accessToken) return htmlPage("Zerodha rejected the login", "Go back to the app and try again.");
-    await env.HEALTH.put(KITE_TOKEN_PREFIX + hash, JSON.stringify({ accessToken, userId: data.data.user_id || "", at: Date.now() }), { expirationTtl: nextKiteExpiryTtl() });
-    return htmlPage("Zerodha connected (read-only)", "You can close this page and return to the app, then tap Import holdings. Orders can never be placed from this app.");
-  } catch (error) {
-    return htmlPage("Could not reach Zerodha", "Try again in a minute.");
-  }
-}
-
-async function kiteRead(request, env, path, shape) {
-  if (!kiteConfigured(env)) return kiteNotConfigured();
-  const payload = await request.json().catch(() => null);
-  const auth = await requireRegisteredToken(payload, env);
-  if (auth.error) return json({ error: auth.error }, auth.status);
-  const saved = await env.HEALTH.get(KITE_TOKEN_PREFIX + auth.hash, "json").catch(() => null);
-  if (!saved?.accessToken) return json({ error: "Zerodha is not connected today. Tap Connect Zerodha (Kite sessions expire every morning).", code: "NOT_CONNECTED" }, 401);
-  try {
-    const response = await fetch(KITE_API + path, { headers: kiteHeaders(env, saved.accessToken) });
-    const data = await response.json().catch(() => null);
-    if (response.status === 403 || data?.error_type === "TokenException") {
-      await env.HEALTH.delete(KITE_TOKEN_PREFIX + auth.hash);
-      return json({ error: "The Zerodha session expired. Tap Connect Zerodha again.", code: "SESSION_EXPIRED" }, 401);
-    }
-    if (!response.ok || data?.status !== "success") return json({ error: data?.message || `Zerodha returned HTTP ${response.status}` }, 502);
-    return json({ ok: true, asOf: Date.now(), source: "Zerodha Kite Connect (read-only)", ...shape(data.data) });
-  } catch (error) {
-    return json({ error: "Could not reach Zerodha: " + String(error?.message || error) }, 502);
-  }
-}
-const kiteHoldings = (request, env) => kiteRead(request, env, "/portfolio/holdings", rows => ({
-  holdings: (Array.isArray(rows) ? rows : []).map(h => ({
-    symbol: String(h.tradingsymbol || ""), exchange: String(h.exchange || ""), isin: String(h.isin || ""),
-    qty: Number(h.quantity || 0) + Number(h.t1_quantity || 0), avg: Number(h.average_price), last: Number(h.last_price)
-  })).filter(h => h.symbol && h.qty > 0 && h.avg > 0)
-}));
-const kiteFunds = (request, env) => kiteRead(request, env, "/user/margins", data => ({
-  equity: { net: Number(data?.equity?.net ?? 0), cash: Number(data?.equity?.available?.cash ?? 0), live: Number(data?.equity?.available?.live_balance ?? 0) }
-}));
-async function kiteDisconnect(request, env) {
-  if (!kiteConfigured(env)) return kiteNotConfigured();
-  const payload = await request.json().catch(() => null);
-  const auth = await requireRegisteredToken(payload, env);
-  if (auth.error) return json({ error: auth.error }, auth.status);
-  const saved = await env.HEALTH.get(KITE_TOKEN_PREFIX + auth.hash, "json").catch(() => null);
-  await env.HEALTH.delete(KITE_TOKEN_PREFIX + auth.hash);
-  if (saved?.accessToken) {
-    await fetch(`${KITE_API}/session/token?api_key=${encodeURIComponent(env.KITE_API_KEY)}&access_token=${encodeURIComponent(saved.accessToken)}`,
-      { method: "DELETE", headers: kiteHeaders(env, saved.accessToken) }).catch(() => null);
-  }
-  return json({ ok: true, disconnected: true });
-}
-
 // A user-level test notification (the older /test-alert route needs the admin secret).
 async function testMe(request, env) {
   const payload = await request.json().catch(() => null);
@@ -710,7 +610,6 @@ export default {
         mode: "background-price-monitor",
         backgroundMonitorSupported: true,
         tradingSignalsEnabled: false,
-        zerodhaReadOnly: kiteConfigured(env),
         orderPlacement: "not implemented",
         strategyGeneration: "app-side only",
         notes: [
@@ -734,11 +633,6 @@ export default {
     }
 
     if (url.pathname === "/test-me" && request.method === "POST") return testMe(request, env);
-    if (url.pathname === "/kite/login-url" && request.method === "POST") return kiteLoginUrl(request, env);
-    if (url.pathname === "/kite/callback" && request.method === "GET") return kiteCallback(request, env);
-    if (url.pathname === "/kite/holdings" && request.method === "POST") return kiteHoldings(request, env);
-    if (url.pathname === "/kite/funds" && request.method === "POST") return kiteFunds(request, env);
-    if (url.pathname === "/kite/disconnect" && request.method === "POST") return kiteDisconnect(request, env);
     if (url.pathname === "/sync-plans" && request.method === "POST") return syncPlans(request, env);
     if (url.pathname === "/clear-plans" && request.method === "POST") return clearPlans(request, env);
     if (url.pathname === "/monitor-status" && request.method === "POST") return monitorStatus(request, env);
